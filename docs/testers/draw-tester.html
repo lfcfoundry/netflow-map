@@ -107,17 +107,18 @@ pre{white-space:pre-wrap;word-break:break-word;font:12.5px/1.45 var(--mono);padd
 #facts{font:13px/1.5 var(--mono);color:var(--muted);margin:0 0 14px;word-break:break-word}
 #frame{position:fixed;left:0;top:0;width:1100px;height:760px;border:0;opacity:.01;pointer-events:none;z-index:-1}
 </style></head><body>
-<header><div class="in"><div class="tag">LFC Foundry tester</div><h1>Map drawing on this device</h1>
-<p>Opens the real Netflow Map on made-up networks and times the first finished picture with plain canvas and with this device's automatic drawing (the graphics card when it has one). Measure only; nothing is sent anywhere.</p></div></header>
+<header><div class="in"><div class="tag">LFC Foundry tester</div><h1>Map drawing and layout on this device</h1>
+<p>Opens the real Netflow Map on made-up networks and times the first finished picture with plain canvas and with this device's automatic drawing (the graphics card when it has one). The Layout run opens a real 50,000-item map (public SBA loan recipients linked to ZIP codes) in the build before the newest layout changes and in the current build, and times each. Measure only; nothing is sent anywhere.</p></div></header>
 <main><div class="in">
-<div class="bar"><button id="quick" class="primary">Quick run<small>about 2 minutes</small></button><button id="full">Full run<small>about 6 minutes</small></button><button id="stop" disabled>Stop<small>keeps results</small></button><button id="copy" disabled>Copy results<small>plain text</small></button></div>
+<div class="bar"><button id="quick" class="primary">Quick run<small>about 2 minutes</small></button><button id="full">Full run<small>about 6 minutes</small></button><button id="layout">Layout run<small>about 5 minutes</small></button><button id="stop" disabled>Stop<small>keeps results</small></button><button id="copy" disabled>Copy results<small>plain text</small></button></div>
 <div id="facts">Reading this device...</div>
 <div class="card"><div id="st">Ready. Close other tabs and keep the screen on, then tap Quick run.</div><div class="prog"><i id="pb"></i></div><div id="sub"></div></div>
 <div class="score"><div><b id="s1">-</b><span>sizes where automatic drawing was faster</span></div><div><b id="s2">-</b><span>its typical share of plain-canvas time</span></div><div><b id="s3">-</b><span>closest size (highest share)</span></div><div><b id="s4">-</b><span>best size (lowest share)</span></div></div>
 <div class="card"><h2 id="head">First picture, share of plain-canvas time</h2><p class="note">Shorter is better. The grey line is plain canvas at 1.00. Each dot is one pair of runs; the pale bar reaches the slowest pair.</p>
 <div class="key"><span><i style="background:var(--us)"></i>middle pair</span><span><i style="background:var(--us-pale)"></i>slowest pair</span><span><i style="background:var(--rival)"></i>plain canvas</span></div>
 <div class="panels" id="panels"></div></div>
-<details><summary>What is measured</summary><p class="note">For each size, a fresh copy of the app is opened in a hidden frame with the drawing choice set (plain canvas, or automatic), a made-up network of that many items with six communities is brought in, and the clock runs from that moment until the Map has laid out the picture, made the scene and drawn two frames. Each pair takes turns with the order swapped every round, and every run uses a different made-up network so a saved layout is never reused. The "drawing step" is the picture handed to the drawing code again and drawn, three times (middle one), each until two frames have passed. The app version, cores, memory and graphics card are in the results.</p></details>
+<div class="card" id="laycard" hidden><h2>Layout run: share of the earlier build's time</h2><p class="note">Under 1.00 means the current build is faster. The grey line is the earlier build at 1.00. Each dot is one pair of runs; the pale bar reaches the slowest pair.</p><div class="panels" id="lpanels"></div></div>
+<details><summary>What is measured</summary><p class="note">The Layout run, for each pair: a fresh copy of the earlier build and of the current build each opens the same real 50,000-item map from a file (one big piece of 18,699 items plus 8,174 small ones), timed until the finished picture, then switched to the Force arrangement and timed until its finished picture. Which build goes first alternates. The drawing runs: for each size, a fresh copy of the app is opened in a hidden frame with the drawing choice set (plain canvas, or automatic), a made-up network of that many items with six communities is brought in, and the clock runs from that moment until the Map has laid out the picture, made the scene and drawn two frames. Each pair takes turns with the order swapped every round, and every run uses a different made-up network so a saved layout is never reused. The "drawing step" is the picture handed to the drawing code again and drawn, three times (middle one), each until two frames have passed. The app version, cores, memory and graphics card are in the results.</p></details>
 <details id="rawd"><summary>Results as text</summary><pre id="out"></pre></details>
 </div></main>
 <iframe id="frame" title="app" aria-hidden="true"></iframe>
@@ -177,7 +178,7 @@ function draw(){
  $('head').textContent=autoName==='canvas2d'?'This device draws with plain canvas either way (no graphics card path): shares stay near 1.00':ahead===per.length?'Automatic drawing was faster at all '+per.length+' sizes so far':'Automatic drawing was faster at '+ahead+' of '+per.length+' sizes so far';
 }
 async function run(plan,label,nominal){
- ['quick','full'].forEach(function(i){$(i).disabled=true;});$('stop').disabled=false;$('copy').disabled=true;$('copy').firstChild.nodeValue='Copy results';stopped=false;report=[];RES=[];autoName='';draw();pb.style.width='0';
+ ['quick','full','layout'].forEach(function(i){$(i).disabled=true;});$('stop').disabled=false;$('copy').disabled=true;$('copy').firstChild.nodeValue='Copy results';stopped=false;report=[];RES=[];autoName='';draw();pb.style.width='0';
  var ver='(not read)';try{var vm=/\b(20\d\d\.\d\d\.\d\d\.\d{4})\b/.exec(await (await fetch(APP)).text());if(vm)ver=vm[1];}catch(e){}
  report.push(LfcDevice.line);report.push('MAP DRAWING ('+label+') | '+FACT.ua+' | cores '+FACT.cores+' | memory '+FACT.mem+' | graphics '+FACT.gpu+' | screen '+FACT.screen+' | Netflow Map '+ver);
  report.push('each line: size, pair number: plain canvas total ms (drawing step ms), automatic total ms (drawing step ms), automatic used, share of plain-canvas time (under 1.00 = automatic faster)');show();
@@ -197,15 +198,84 @@ async function run(plan,label,nominal){
  }catch(e){report.push('ERROR '+(e&&e.message||e));st.textContent='';show();$('rawd').open=true;}
  $('frame').src='about:blank';
  st.textContent=stopped?'Stopped. Results so far are below.':'Done. Tap Copy results and paste them in the chat.';sub.textContent='';
- ['quick','full'].forEach(function(i){$(i).disabled=false;});$('stop').disabled=true;$('copy').disabled=!RES.length;show();
+ ['quick','full','layout'].forEach(function(i){$(i).disabled=false;});$('stop').disabled=true;$('copy').disabled=!RES.length;show();
+}
+var OLD='layout-before.html',CSVGZ='sba-50k.csv.gz',LRES=[],CSVBYTES=null;
+async function csvBytes(){
+ if(CSVBYTES)return CSVBYTES;
+ var r=await fetch(CSVGZ);if(!r.ok)throw new Error('could not load the map file');
+ if(typeof DecompressionStream==='undefined')throw new Error('this browser cannot unpack the map file');
+ CSVBYTES=new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());return CSVBYTES;}
+async function clearSaved(){
+ try{if(indexedDB.databases){var l=await indexedDB.databases();await Promise.all(l.map(function(d){return new Promise(function(ok){var q=indexedDB.deleteDatabase(d.name);q.onsuccess=q.onerror=q.onblocked=function(){ok();};setTimeout(ok,3000);});}));}}catch(e){}
+ try{localStorage.clear();}catch(e){}}
+function mapDone(w,S,force){return S.sceneOk&&!w.NFM.pending()&&!S.mapBusy&&S.L&&S.L.view==='network'&&S.L.nodes.length>100&&!S.L.rough&&(!force||S.L.arrange==='force');}
+/* one layout run: fresh frame, saved layouts from earlier runs cleared first, one build, the real map from a file; ms to the finished picture, then ms to switch to Force */
+async function onceLayout(page,seed){
+ var f=$('frame');f.src='about:blank';await sleep(30);
+ await clearSaved();
+ try{localStorage.setItem('nfm-prefs',JSON.stringify({theme:'light'}));}catch(e){}
+ await new Promise(function(ok,bad){f.onload=ok;f.onerror=bad;f.src=page+'?run='+seed;});
+ var w=f.contentWindow,t=Date.now();
+ while(!(w.NFM&&w.NFM.setGraph&&w.NFM.state)&&Date.now()-t<30000)await sleep(50);
+ if(!(w.NFM&&w.NFM.state))throw new Error('the app did not start');
+ await sleep(1500);
+ var S=w.NFM.state;w.NFM.setV({view:'network'},'none');
+ var bytes=await csvBytes(),file=new w.File([bytes],'sba-50k.csv',{type:'text/csv'}),dt=new w.DataTransfer();dt.items.add(file);
+ var inp=w.document.getElementById('in-files');inp.files=dt.files;
+ var t0=performance.now();inp.dispatchEvent(new w.Event('change',{bubbles:true}));
+ var ok=false,t1=Date.now();while(Date.now()-t1<240000){await sleep(10);if(S.graph&&S.graph.nodes.length>100&&mapDone(w,S,false)){ok=true;break;}}
+ if(!ok)throw new Error('no finished picture in 4 minutes');
+ var tPic=performance.now()-t0,items=S.graph.nodes.length;
+ await sleep(1500);
+ var t2=performance.now();w.NFM.setV({arrange:'force'});
+ ok=false;t1=Date.now();while(Date.now()-t1<240000){await sleep(10);if(mapDone(w,S,true)){ok=true;break;}}
+ if(!ok)throw new Error('no Force picture in 4 minutes');
+ var tForce=performance.now()-t2;f.src='about:blank';
+ return {pic:tPic,force:tForce,items:items};}
+function drawL(){
+ var host=$('lpanels'),n=LRES.length;$('laycard').hidden=!n;if(!n){host.innerHTML='';return;}
+ var all=[];LRES.forEach(function(r){all.push(r.pr,r.fr);});var top=Math.max(1.12,Math.max.apply(null,all)*1.06),W=360,L=14,R=46,rh=44,H=rh+34,pw=W-L-R,X=function(v){return L+v/top*pw;},html='';
+ [['pr','Finished picture after opening the file'],['fr','Switching to Force']].forEach(function(p){
+  var vals=LRES.map(function(r){return r[p[0]];}),so=vals.slice().sort(function(a,b){return a-b;}),mid=so[so.length>>1],hi=so[so.length-1],y=8;
+  var s='<div><h3>'+p[1]+'</h3><svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+p[1]+', share of earlier build time">';
+  [0,0.25,0.5,0.75].forEach(function(g){s+='<line x1="'+X(g)+'" y1="4" x2="'+X(g)+'" y2="'+(rh+4)+'" stroke="var(--line)"/><text x="'+X(g)+'" y="'+(rh+20)+'" font-size="10" fill="var(--muted)" text-anchor="middle">'+g.toFixed(2)+'</text>';});
+  s+='<rect x="'+L+'" y="'+y+'" width="'+Math.max(1,X(hi)-L)+'" height="26" rx="2" fill="var(--us-pale)"/><rect x="'+L+'" y="'+y+'" width="'+Math.max(1,X(mid)-L)+'" height="26" rx="2" fill="var(--us)"/>';
+  vals.forEach(function(q){s+='<circle cx="'+X(q)+'" cy="'+(y+13)+'" r="3.5" fill="var(--dot)" stroke="var(--bg)" stroke-width="1"/>';});
+  s+='<text x="'+(W-2)+'" y="'+(y+18)+'" font-size="12" font-weight="700" text-anchor="end" fill="'+(mid>1.005?'var(--bad)':'var(--fg)')+'">'+mid.toFixed(2)+'</text>';
+  s+='<line x1="'+X(1)+'" y1="2" x2="'+X(1)+'" y2="'+(rh+4)+'" stroke="var(--rival)" stroke-width="3"/><text x="'+X(1)+'" y="'+(rh+20)+'" font-size="10" font-weight="700" fill="var(--muted)" text-anchor="middle">1.00</text></svg></div>';html+=s;});
+ host.innerHTML=html;}
+async function runLayout(){
+ ['quick','full','layout'].forEach(function(i){$(i).disabled=true;});$('stop').disabled=false;$('copy').disabled=true;$('copy').firstChild.nodeValue='Copy results';stopped=false;report=[];RES=[];LRES=[];autoName='';draw();drawL();pb.style.width='0';
+ var ver=function(t){var m=/\b(20\d\d\.\d\d\.\d\d\.\d{4})\b/.exec(t);return m?m[1]:'(not read)';},vNew='(not read)',vOld='(not read)';
+ try{vNew=ver(await (await fetch(APP)).text());vOld=ver(await (await fetch(OLD)).text());}catch(e){}
+ report.push(LfcDevice.line);report.push('LAYOUT (real 50,000-item map, public SBA loan recipients linked to ZIP codes) | '+FACT.ua+' | cores '+FACT.cores+' | memory '+FACT.mem+' | graphics '+FACT.gpu+' | screen '+FACT.screen+' | earlier build '+vOld+' | current build '+vNew);
+ report.push('each line: pair number, earlier build: picture ms / Force ms, current build: picture ms / Force ms, share of earlier time for picture and for Force (under 1.00 = current faster)');show();
+ var pairs=2,done=0,T0=performance.now(),eta=function(){var el=(performance.now()-T0)/1000;return done<1?Math.max(0,300-el):el/done*(pairs-done);};
+ try{
+  for(var k=0;k<pairs&&!stopped;k++){var order=(k&1)?['new','old']:['old','new'],res={};
+   for(var j=0;j<2&&!stopped;j++){st.textContent='Pair '+(k+1)+' of '+pairs+': '+(order[j]==='new'?'current':'earlier')+' build';sub.textContent='About '+clock(eta())+' left'+(done?' | last pair: picture '+LRES[LRES.length-1].pr.toFixed(2)+', Force '+LRES[LRES.length-1].fr.toFixed(2)+' of the earlier time':'');
+    LfcDevice.step('layout pair '+(k+1)+', '+order[j]);res[order[j]]=await onceLayout(order[j]==='new'?APP:OLD,300+k*2+j);}
+   if(stopped)break;
+   var a=res['new'],c=res.old,r={pr:a.pic/c.pic,fr:a.force/c.force};LRES.push(r);done++;pb.style.width=(done/pairs*100)+'%';
+   report.push('pair '+(k+1)+': earlier '+c.pic.toFixed(0)+' / '+c.force.toFixed(0)+', current '+a.pic.toFixed(0)+' / '+a.force.toFixed(0)+', share '+r.pr.toFixed(2)+' / '+r.fr.toFixed(2)+' ('+fmtN(a.items)+' items)');show();drawL();}
+  if(LRES.length){var mp=med(LRES.map(function(r){return r.pr;})),mf=med(LRES.map(function(r){return r.fr;}));report.push((stopped?'STOPPED EARLY, results so far. ':'')+'SUMMARY: current build share of earlier-build time on the real 50,000-item map: finished picture '+mp.toFixed(2)+' | Force switch '+mf.toFixed(2)+' | '+FACT.cores+' cores');}
+  if(!stopped)LfcDevice.done();
+  pb.style.width=(stopped?done/pairs*100:100)+'%';
+ }catch(e){report.push('ERROR '+(e&&e.message||e));st.textContent='';show();$('rawd').open=true;}
+ $('frame').src='about:blank';
+ st.textContent=stopped?'Stopped. Results so far are below.':'Done. Tap Copy results and paste them in the chat.';sub.textContent='';
+ ['quick','full','layout'].forEach(function(i){$(i).disabled=false;});$('stop').disabled=true;$('copy').disabled=!report.length;show();
 }
 function mkPlan(sizes,pairs){var p=[];sizes.forEach(function(N){for(var k=0;k<pairs;k++)p.push({N:N,k:k});});return p;}
 $('quick').onclick=function(){run(mkPlan([10000,50000],3),'quick',110);};
 $('full').onclick=function(){run(mkPlan([2000,10000,50000,100000],4),'full',360);};
+$('layout').onclick=runLayout;
 $('stop').onclick=function(){stopped=true;$('stop').disabled=true;st.textContent='Stopping after this run...';};
 $('copy').onclick=function(){var t=out.textContent,b=$('copy'),done=function(){b.firstChild.nodeValue='Copied';setTimeout(function(){b.firstChild.nodeValue='Copy results';},2000);};
  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(done,fb);else fb();
  function fb(){var ta=document.createElement('textarea');ta.value=t;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();try{document.execCommand('copy');done();}catch(e){$('rawd').open=true;b.firstChild.nodeValue='Select the text below';}document.body.removeChild(ta);}};
 draw();
+if(/[?&]auto=layout/.test(location.search))setTimeout(function(){$('layout').click();},300);
 if(/[?&]auto=quick/.test(location.search))setTimeout(function(){$('quick').click();},300);
 </script></body></html>
