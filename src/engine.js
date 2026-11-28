@@ -1282,7 +1282,7 @@ var NFMEngine = (function () {
   /* Tuning knobs for the flat Force arrangement (the benchmark may change them; the app never does). stressMin and stressMax: pieces of at least stressMin and under stressMax items start from the Distances picture (stressMin 0 = never; at 30,000 items the timings in the four browsers were mixed on dense maps, so bigger pieces keep the old start); polish: force rounds after it. */
   /* The graphics card may do the Force rounds of a big piece (see engine-client.js): external(X, k, pairs, mass, rounds) fills X and returns true, or returns false to let the engine do them. */
   var FORCE_EXT = { external: null };
-  var FORCE2 = { stressMin: 5000, stressMax: 20000, polish: 40, polishHi: 3, polishLo: 0.05, spread: 0.6, linkPow: 0.75, linkMax: 8, linkA: 1.3, linkDense: 4, denseHi: 1, denseRounds: 40, fanTight: 0.4, fanTightDense: 1 };
+  var FORCE2 = { tinyMax: 40, tinyRounds: 60, stressMin: 5000, stressMax: 20000, polish: 40, polishHi: 3, polishLo: 0.05, spread: 0.6, linkPow: 0.75, linkMax: 8, linkA: 1.3, linkDense: 4, denseHi: 1, denseRounds: 40, fanTight: 0.4, fanTightDense: 1 };
   /* Tuning knobs for the closeness arrangement. */
   var CLOSE = { epochs: 150, neg: 10, a: 1, b: 1, clip: 4, fromStress: 1, alpha0: 0.25 };
 
@@ -1785,7 +1785,7 @@ var NFMEngine = (function () {
           stressComponent(X, k, members, adj, locArr, root, EDGE, rnd);
           forceSim(X, k, 2, lpairs, lmass, dense ? FORCE2.denseRounds : FORCE2.polish, EDGE * 0.55, rnd, dense ? FORCE2.denseHi : FORCE2.polishHi, FORCE2.polishLo);
         } else {
-          var frounds = k <= 1000 ? 220 : k <= 5000 ? 240 : k <= 12000 ? 120 : 60;
+          var frounds = k <= (FORCE2.tinyMax || 0) ? FORCE2.tinyRounds : k <= 1000 ? 220 : k <= 5000 ? 240 : k <= 12000 ? 120 : 60;
           if (!(FORCE_EXT.external && FORCE_EXT.external(X, k, lpairs, lmass, frounds))) forceSim(X, k, 2, lpairs, lmass, frounds, EDGE * 0.55, rnd);
         }
         var fanT = avgDeg >= FORCE2.linkDense ? FORCE2.fanTightDense : FORCE2.fanTight;

@@ -782,7 +782,8 @@ async function open() {
   { const r = await ev(async () => {
       const c = NFM.client(); if (c.mode !== 'worker') return { skip: c.mode };
       const g = NFMExamples.bigNetwork(18000, 4, 7); NFM.setGraph(g); const gate = !!c.gate;
-      const k = await c.check({}); return { rows: g.nodes.length + g.edges.length, gate, items: k.L.stats.items, links: k.L.stats.links, n: g.nodes.length, e: g.edges.length, after: !!c.gate };
+      let k; for (let t = 0; t < 6 && !k; t++) { try { k = await c.check({}); } catch (e) { if (!e || e.message !== 'superseded') throw e; await new Promise((r) => setTimeout(r, 50)); } }   /* the page asks for its own check after a new graph; only the newest check waits its turn, so ask again (Firefox 158) */
+      return { rows: g.nodes.length + g.edges.length, gate, items: k.L.stats.items, links: k.L.stats.links, n: g.nodes.length, e: g.edges.length, after: !!c.gate };
     });
     if (r.skip) say(true, 'sliced text for a big graph: skipped, the engine runs on the page (' + r.skip + ')');
     else say(r.rows >= 60000 && r.gate && r.items === r.n && r.links === r.e && !r.after, 'a big graph reaches the layout thread as sliced text and the next job sees it: ' + JSON.stringify(r)); }
