@@ -6,6 +6,10 @@ What changed in Netflow Map, in plain words, newest first. Developer notes, in t
 
 Tested one browser at a time in Firefox 158.0, ungoogled-chromium 155.0.8059.39 and WebKitGTK 2.52.6. Not tested for any build: Safari itself, any iPhone, Chrome on a phone.
 
+## November 28
+
+- Switching a big map to Force no longer waits for the graphics-card test (Nov 28): the one-time test now runs quietly after the map's picture is drawn, instead of inside the switch. Same picture. On the real 50,000-item map in Chromium the switch took 0.77 to 0.78 of the earlier time; Firefox is unchanged.
+
 ## November 27
 
 - Force is faster on maps with many small groups (Nov 28, owner approved by card): groups of 40 items or fewer settle in 60 rounds instead of 220, with the same layout error and the same star and chain shapes (angles differ a little). Switching a loaded real 50,000-item map (SBA recipients linked to ZIP codes, 8,174 small groups) from Stress to Force took 0.79 of the old time in Chromium and 0.73 in Firefox.
