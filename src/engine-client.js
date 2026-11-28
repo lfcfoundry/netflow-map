@@ -513,6 +513,14 @@ var NFMEngineClient = (function () {
   Client.prototype.setTune = function (t) { this.tune = t || null; if (this.card && this.card.state === 'ready') this.card.prof = t && t.card || null; };
   /** Builds a map: from the browser's saved pictures when the same map was laid out before, with the graphics card for "Distances, best quality" on a big piece, otherwise on the processor. */
   Client.prototype.build = function (opts, onPreview) {
+    var self = this, p = this.build1(opts, onPreview);
+    /* A big Network map in view: test the graphics card once now, after the picture is made, so that switching to Force later does not wait for the test (about a second on a phone). The test is the same one buildForce would run, and its answer is kept. */
+    if (opts && opts.view === 'network' && opts.arrange !== 'force' && !opts.previewOnly && this.graph && this.graph.nodes.length >= (this.forceMin || 20000) && !this.cardP && !this.cardOff && !this.forceOff && typeof NFMGpuStress !== 'undefined') {
+      p.then(function () { if (self.cardP) return; var go = function () { if (!self.cardP) self.cardProbe(); }; if (typeof requestIdleCallback === 'function') requestIdleCallback(go, { timeout: 1500 }); else setTimeout(go, 500); }, function () { /* a stopped build: nothing to warm */ });
+    }
+    return p;
+  };
+  Client.prototype.build1 = function (opts, onPreview) {
     var self = this, tok = this.buildTok = (this.buildTok || 0) + 1, big = false, E = null;
     try { E = this.onMain(); big = opts && opts.arrange === 'stressBest' && this.graph && this.graph.nodes.length > E.stressTuning.fullMax && !this.cardOff && !(this.tune && this.tune.card && this.tune.card.use === false) && !(this.card && this.card.state !== 'ready'); } catch (e) { big = false; }
     if (!big) {
