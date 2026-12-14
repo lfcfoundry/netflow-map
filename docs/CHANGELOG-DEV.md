@@ -4,6 +4,19 @@ Copyright (c) 2026 LFC Foundry. MIT License.
 
 What changed in each build, newest first, for developers, in three depths: Quick (what changed and whether saved files, saved layouts or settings are affected), Details (where it lives, numbers with the browser named) and Deep (design reasons, tests, what was tried). People who use the app read CHANGELOG.md. Builds are stamped `year.month.day.HHMM` (US Eastern). Builds before 2026.10.26 are backfilled from the build log; their Details give the browsers each build was tested in, and docs/BENCHMARKS.md holds the measurements.
 
+## 2026.12.13 · Loading a large file
+
+### Quick
+`src/importers.js`: kind-only links use bounded numeric item-pair tables for duplicate checks instead of allocating a combined string key for every link. Table imports also allocate an extra-attribute object only when a row has a non-empty extra value. Link order, duplicate-weight summing, “keep duplicates,” labels, kinds, attributes and saved formats are unchanged.
+
+### Details
+End-to-end Chromium 156 headless, file selection to the first usable frame, 30,000 items and 94,597 links. Three rounds per build were alternated on the same machine and the medians compared. JSON (7.54 MB): current main 2,656 ms, this build 2,607 ms; CSV (1.97 MB): 2,819 ms to 2,795 ms. Worker import round trip fell 355 to 291 ms for JSON and 432 to 358 ms for CSV. Page-side graph reconstruction stayed about 92–100 ms. The maximum timer gap / accumulated time in gaps over 30 ms was 1,197 / 1,298 ms to 1,124 / 1,194 ms for JSON, and 1,251 / 1,341 ms to 1,241 / 1,305 ms for CSV.
+
+The path trace explains the remaining wait: `File.text()` is about 19 ms for JSON and 9 ms for CSV; parsing is about 45 and 34 ms; graph construction is about 210 and 244 ms; layout is about 1.1 s; scene creation about 140 ms; and the first Canvas 2D draw about 0.65–0.78 s. Chromium chose Canvas 2D because this headless run uses software graphics. The renderer’s `setScene` work was under 1 ms in that path. A separate WebGL 2 software-renderer trial took about 1.9 s in its one-time 50,000-link comparison probe, but automatic mode did not choose that software renderer. Worker-side graph construction in the JSON trace fell from about 210 to 178 ms; transfer serialization and the worker boundary remain included in the measured round trip.
+
+### Deep
+The numeric pair table is used only for the first 32 distinct kinds when labels are empty; labeled links and higher kind counts keep the existing string-key lookup, bounding extra memory. Regression checks cover same-pair links across kinds, duplicate weight summing, `keepDuplicates`, labels, and empty/populated table attributes. `bench/load-path.js` records file-read, worker round trip, page graph reconstruction, adoption, layout, scene, renderer draw, first frame and timer heartbeat; set `NFM_COMPARE_PAGE` to alternate an A/B comparison. The full Chromium browser suite passed 254/254, including worker/page import parity and renderer/interaction checks. `node test/all.js --changed` passed with the configured Chromium path; the play-page build consistency check passed.
+
 ## Pages site (docs only) · 2026-11-01
 
 ### Quick

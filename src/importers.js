@@ -22,13 +22,13 @@ var NFMImport = (function () {
     this.map = new Map();
     this.ci = !!this.opts.caseInsensitive;
     this.r = { dupNodes: 0, selfLoops: 0, dupEdges: 0, summed: 0, zeroWeight: 0, droppedEdges: 0, ghosts: 0, emptyIds: 0, trimmed: 0, badNum: 0, attrsCut: false, skippedLinks: 0, capped: false, notes: [] };
-    this.edgeKeys = new Map();   /* link key -> its place in the list of links, so a repeated link can add its weight to the first one */ this.pairs = new PairTable();
+    this.edgeKeys = new Map();   /* link key -> its place in the list of links, so a repeated link can add its weight to the first one */ this.pairs = new PairTable(); this.kindPairs = new Map();
     this.longs = new Map();   // very long names (over MAX_LABEL): the whole name -> its item, so two long names that start alike stay two items
   }
   /* The place of each node in the list lives on the node under a symbol (JSON and copies to other threads leave it out). */
   var IX = Symbol('ix');
   /* Pairs of item places -> the place of their first link, in plain typed arrays: a Map keyed by one big number hashes it as a heap number, slower than this. */
-  function PairTable() { this.cap = 1024; this.n = 0; this.a = new Int32Array(this.cap).fill(-1); this.b = new Int32Array(this.cap); this.v = new Int32Array(this.cap); }
+  function PairTable(cap) { this.cap = cap || 1024; this.n = 0; this.a = new Int32Array(this.cap).fill(-1); this.b = new Int32Array(this.cap); this.v = new Int32Array(this.cap); }
   PairTable.prototype.slot = function (x, y) { var m = this.cap - 1, h = (Math.imul(x, 0x9e3779b1) ^ Math.imul(y + 0x7f4a7c15, 0x85ebca6b)) >>> 0; h = (h ^ (h >>> 15)) & m; while (this.a[h] !== -1 && (this.a[h] !== x || this.b[h] !== y)) h = (h + 1) & m; return h; };
   PairTable.prototype.get = function (x, y) { var h = this.slot(x, y); return this.a[h] === -1 ? undefined : this.v[h]; };
   PairTable.prototype.set = function (x, y, val) {
@@ -154,8 +154,15 @@ var NFMImport = (function () {
     var kind = props.kind || '', label = props.label ? clip(cleanText(props.label), MAX_LABEL) : '';
     // a plain link (no kind, no label) is remembered by the two items' positions as one number; the rest by text
     var ia = a[IX], ib = b[IX];
-    var plain = kind === '' && label === '' && ia !== undefined && ib !== undefined, dk = plain ? 0 : a.id + '\u0001' + b.id + '\u0001' + kind + '\u0001' + label;
-    var first = plain ? this.pairs.get(ia, ib) : this.edgeKeys.get(dk);
+    var plain = kind === '' && label === '' && ia !== undefined && ib !== undefined, table = plain ? this.pairs : null, dk, first;
+    /* For the common kind-only case, links with the same two items and kind can use their numeric item slots. Avoid building and hashing a
+       fresh string key for every link. Keep the general string key path for labels and unusually diverse kinds so its memory stays bounded. */
+    if (!plain && !label && kind && ia !== undefined && ib !== undefined) {
+      var group = String(kind); table = this.kindPairs.get(group);
+      if (!table && this.kindPairs.size < 32) { table = new PairTable(16); this.kindPairs.set(group, table); }
+    }
+    if (table) first = table.get(ia, ib);
+    else { dk = a.id + '\u0001' + b.id + '\u0001' + kind + '\u0001' + label; first = this.edgeKeys.get(dk); }
     if (first !== undefined) {
       this.r.dupEdges++;
       if (!this.opts.keepDuplicates) {   /* a repeated link adds its weight to the first one (like a pivot table); with no weights anywhere it is just dropped */
@@ -167,7 +174,7 @@ var NFMImport = (function () {
       }
     }
     if (this.g.edges.length >= this.maxEdges) { this.r.capped = true; return null; }
-    if (plain) this.pairs.set(ia, ib, this.g.edges.length); else this.edgeKeys.set(dk, this.g.edges.length);
+    if (table) table.set(ia, ib, this.g.edges.length); else this.edgeKeys.set(dk, this.g.edges.length);
     var pw = props.weight, wt;
     if (pw === undefined || pw === '' || pw === null) wt = undefined;
     else if (typeof pw === 'string') { wt = readNumber(pw, '.'); if (wt !== wt) this.r.badNum++; }   // text is read like a table cell; what cannot be read is counted
@@ -363,8 +370,8 @@ var NFMImport = (function () {
     var extra = function (row, skip) {
       var ix = extraCache.get(skip);
       if (!ix) { ix = []; headers.forEach(function (h, i) { if (skip.indexOf(i) < 0) ix.push(i); }); extraCache.set(skip, ix); }
-      var a = {};
-      for (var k = 0; k < ix.length; k++) { var v = row[ix[k]]; if (v !== undefined && String(v).trim() !== '') a[headers[ix[k]]] = v; }
+      var a = null;
+      for (var k = 0; k < ix.length; k++) { var v = row[ix[k]]; if (v !== undefined && String(v).trim() !== '') { if (!a) a = {}; a[headers[ix[k]]] = v; } }
       return a;
     };
     var cell = function (row, c) { return c === undefined || c < 0 ? '' : row[c] === undefined ? '' : String(row[c]).trim(); };

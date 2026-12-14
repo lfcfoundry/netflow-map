@@ -253,6 +253,19 @@ t('D2. repeated links with no weights anywhere are still just dropped, and "keep
   var r = csv('from,to\nA,B\nA,B\nB,C\n'); assert.strictEqual(r.graph.edges.length, 2); assert.strictEqual(r.graph.edges[0].weight, undefined); assert.ok(noteMatch(r, /dropped/));
   var k = csv('from,to,weight\nA,B,5\nA,B,3\n', 'x.csv', { keepDuplicates: true }); assert.strictEqual(k.graph.edges.length, 2);
 });
+t('D2a. kind-only link keys keep duplicate, weight-summing and keep-repeated behavior separate by kind', function () {
+  var r = csv('from,to,kind,weight\nA,B,x,5\nA,B,y,2\nA,B,x,3\n');
+  assert.deepStrictEqual(r.graph.edges.map(function (e) { return [e.kind, e.weight]; }), [['x', 8], ['y', 2]]);
+  var k = csv('from,to,kind,weight\nA,B,x,5\nA,B,y,2\nA,B,x,3\n', 'x.csv', { keepDuplicates: true });
+  assert.deepStrictEqual(k.graph.edges.map(function (e) { return [e.kind, e.weight]; }), [['x', 5], ['y', 2], ['x', 3]]);
+  var l = csv('from,to,kind,label,weight\nA,B,x,first,1\nA,B,x,second,2\nA,B,x,first,3\n');
+  assert.deepStrictEqual(l.graph.edges.map(function (e) { return [e.label, e.weight]; }), [['first', 4], ['second', 2]]);
+});
+t('D2b. table links without populated extra columns still have empty attrs, and populated columns remain intact', function () {
+  var r = csv('from,to,kind,weight\nA,B,x,1\n'); assert.deepStrictEqual(r.graph.edges[0].attrs, {});
+  var x = csv('from,to,kind,weight,note\nA,B,x,1,kept\nA,C,y,2,   \n');
+  assert.deepStrictEqual(x.graph.edges.map(function (e) { return e.attrs; }), [{ note: 'kept' }, {}]);
+});
 t('D3. links with weight 0 or less are left out with a note; if every weight is like that they are kept so the map is not empty', function () {
   var r = csv('from,to,weight\nA,B,4\nB,C,0\nC,D,-2\nD,E,1\n');
   assert.deepStrictEqual(r.graph.edges.map(function (e) { return e.from + e.to; }), ['AB', 'DE']); assert.ok(noteMatch(r, /2 links have a weight of zero or less/), r.report.notes.join(' | '));
