@@ -198,7 +198,7 @@ sh tools/hooks/install.sh            # once per clone: house-rule commit hooks
 
 ## Browsers used in testing
 
-The automated browser test (`node test/browser.test.js`) passes in all three test browsers, one at a time: **Firefox 158.0**, **ungoogled-chromium 155.0.8059.39** and **WebKitGTK 2.52.6** (from the "browsers" branch of lfcfoundry/knowledge-base). By hand, the owner has also run the then-and-now tester on a midrange phone (Android 17, Chrome 155) and on a laptop with integrated graphics in Firefox 159. Safari and Windows Chromium builds have not been tested.
+The automated browser test (`node test/browser.test.js`) passes in all three test browsers, one at a time: **Firefox 158.0**, **ungoogled-chromium 156.0.8078.79** and **WebKitGTK 2.54.5** (from the "browsers" branch of lfcfoundry/knowledge-base). By hand, the owner has also run the then-and-now tester on a midrange phone (Android 17, Chrome 155) and on a laptop with integrated graphics in Firefox 159. Safari and Windows Chromium builds have not been tested.
 
 ## Benchmarks
 
