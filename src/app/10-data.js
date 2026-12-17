@@ -13,7 +13,7 @@ function readArchive(file, path) {
   var name = file.name;
   if (file.size > MAX_ZIP) { archiveNotes.push('"' + name + '" is larger than ' + Math.round(MAX_ZIP / 1e6) + ' MB and was not opened.'); return Promise.resolve(null); }
   busy('Opening ' + name + '…');
-  return asBytes(file).then(function (u8) { return NFMUnpack.expand(u8, name); }).then(function (r) {
+  return NFMZip.ready().then(function (Z) { return Z.expandBlob(file, name); }).then(function (r) {
     r.notes.forEach(function (n) { archiveNotes.push(n); });
     var base = (path && path.indexOf('/') > 0 ? path.replace(/[^\/]*$/, '') : '');
     return r.files.map(function (f) { return { name: f.name, path: base + name + '!/' + f.path, text: f.text }; });

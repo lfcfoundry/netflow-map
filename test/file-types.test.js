@@ -2,7 +2,7 @@
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
 global.NFMColumns = require('../src/columns.js');
-const I = require('../src/importers.js'), U = require('../src/unpack.js'), E = require('../src/engine.js'), FT = require('./file-types.js');
+const I = require('../src/importers.js'), U = require('../vendor/zip-open.js'), E = require('../src/engine.js'), FT = require('./file-types.js');
 (async () => {
   /* the list here and the app's list of extensions must not drift apart */
   const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'app', '10-data.js'), 'utf8'), m = /TEXT_EXT = \/\\\.\(([^)]+)\)\$\/i, ARCHIVE_EXT = \/\\\.\(([^)]+)\)/.exec(src);

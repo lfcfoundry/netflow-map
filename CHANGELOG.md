@@ -8,6 +8,7 @@ Tested one browser at a time in Firefox 158.0, ungoogled-chromium 156.0.8078.79 
 
 ## December 17
 
+- Excel files and zips open with the shared zip reader (Dec 17, zip-open 1.22.0): a 120,000-row Excel sheet opens in 0.26 s instead of 1.14 s in Chromium 156 (1.18 to 0.26 s in Firefox 158, 1.20 to 0.27 s in WebKitGTK 2.54.5), a 3-sheet workbook 2.5 to 3x faster, and zips of plain CSV files open the same or up to 11% faster; every opened file and note is identical and page start-up is unchanged. Tested in those three browsers, not GNOME Web.
 - Repeated big CSV imports no longer slow down in Chromium (Dec 17): importing a 60,000-link CSV five or more times in one page jumped from about 0.2 s to 2 to 3 s each in Chromium 156 (not in Firefox 158 or WebKitGTK 2.54.5); now every import stays about 0.15 s, with identical results and no change in the other two browsers.
 - Big table and JSON imports are a little faster (Dec 17, PR 245): on a 60,000-link file the import takes 5 to 22 percent less time in Chromium 156, Firefox 158 and WebKitGTK 2.54.5, with identical results. Tested in those three browsers, not GNOME Web.
 
