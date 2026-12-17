@@ -4,7 +4,11 @@ Copyright (c) 2026 LFC Foundry. MIT License.
 
 What changed in Netflow Map, in plain words, newest first. Developer notes, in three levels of detail, are in docs/CHANGELOG-DEV.md. Each build is stamped `year.month.day.HHMM` (US Eastern) in the page header. This is the short list for people who use the app. The long version for each build (every measurement, test count and tool change) is kept in the private knowledge base, under `projects/netflow-map/changelogs/`.
 
-Tested one browser at a time in Firefox 158.0, ungoogled-chromium 155.0.8059.39 and WebKitGTK 2.52.6. Not tested for any build: Safari itself, any iPhone, Chrome on a phone.
+Tested one browser at a time in Firefox 158.0, ungoogled-chromium 156.0.8078.79 and WebKitGTK 2.54.5 (the December 17 build; earlier builds used Firefox 158.0, ungoogled-chromium 155 and WebKitGTK 2.52.6). Not tested for any build: Safari itself, any iPhone, Chrome on a phone.
+
+## December 17
+
+- Big table and JSON imports are a little faster (Dec 17, PR 245): on a 60,000-link file the import takes 5 to 22 percent less time in Chromium 156, Firefox 158 and WebKitGTK 2.54.5, with identical results. Tested in those three browsers, not GNOME Web.
 
 ## November 28
 
