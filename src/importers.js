@@ -238,9 +238,12 @@ var NFMImport = (function () {
    * fields slow); only records that contain a quote go through the character loop, and inside quotes that loop jumps from quote to quote.
    * Same results as the plain character-by-character reader (test/importers.test.js compares them on thousands of random tables).
    */
+  /* Where a character first appears, found by reading characters. A plain text.indexOf('\r') on a table that has no carriage return at all made
+     Chromium's repeated 60,000-link CSV imports jump from 0.2 s to 3 s or more after 5 to 8 imports in one page (its compiled code for this function went slow); reading the characters does not. */
+  function indexOfCode(t, c) { for (var i = 0, n = t.length; i < n; i++) if (t.charCodeAt(i) === c) return i; return -1; }
   function parseDelimited(text, d) {
     text = stripBom(text);
-    var rows = [], n = text.length, pos = 0, dc = d.charCodeAt(0), single = d.length === 1, nextQuote = text.indexOf('"'), nextNL = text.indexOf('\n'), nextCR = text.indexOf('\r'), unclosed = false;
+    var rows = [], n = text.length, pos = 0, dc = d.charCodeAt(0), single = d.length === 1, nextQuote = text.indexOf('"'), nextNL = text.indexOf('\n'), nextCR = indexOfCode(text, 13), unclosed = false;
     while (pos < n) {
       // a line ends at \r\n, \n or a lone \r (old Mac files); the next positions are remembered so nothing is searched twice
       if (nextNL >= 0 && nextNL < pos) nextNL = text.indexOf('\n', pos);
