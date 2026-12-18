@@ -1,7 +1,7 @@
 /* Copyright (c) 2026 LFC Foundry. MIT License. Zip, Excel and graph-file checks, including hostile files. Run: node test/archive.test.js */
 'use strict';
 var assert = require('assert'), zlib = require('zlib');
-var I = require('../src/importers.js'), U = require('../src/unpack.js'), Z = require('./zipmake.js');
+var I = require('../src/importers.js'), U = require('../vendor/zip-open.js'), Z = require('./zipmake.js');
 var n = 0, pending = [], chain = Promise.resolve();
 function t(name, fn) { chain = chain.then(function () { return Promise.resolve().then(fn); }).then(function () { n++; }, function (e) { console.log('FAIL', name, '\n  ', e && e.stack || e); process.exitCode = 1; }); pending.push(chain); }
 var u8 = function (b) { return new Uint8Array(b.buffer, b.byteOffset, b.length); };

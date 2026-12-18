@@ -1,7 +1,7 @@
 /* Copyright (c) 2026 LFC Foundry. MIT License. Tiny zip and xlsx writers for tests (Node only). */
 'use strict';
 var zlib = require('zlib');
-function crc(b) { return zlib.crc32 ? zlib.crc32(b) >>> 0 : require('../src/unpack.js').crc32(b); }
+function crc(b) { return zlib.crc32 ? zlib.crc32(b) >>> 0 : require('../vendor/zip-open.js').crc32(b); }
 /** files: [{ name, data (Buffer|string), method: 0|8, flags, crc, usize, csize, raw (already-compressed Buffer) }] */
 function makeZip(files, o) {
   o = o || {};

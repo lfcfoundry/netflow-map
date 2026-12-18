@@ -4,6 +4,17 @@ Copyright (c) 2026 LFC Foundry. MIT License.
 
 What changed in each build, newest first, for developers, in three depths: Quick (what changed and whether saved files, saved layouts or settings are affected), Details (where it lives, numbers with the browser named) and Deep (design reasons, tests, what was tried). People who use the app read CHANGELOG.md. Builds are stamped `year.month.day.HHMM` (US Eastern). Builds before 2026.10.26 are backfilled from the build log; their Details give the browsers each build was tested in, and docs/BENCHMARKS.md holds the measurements.
 
+## 2026.12.17 · Zip and Excel files open with zip-open 1.22.0
+
+### Quick
+`src/unpack.js` (own reader, 229 lines) is gone. `vendor/zip-open.js` is an exact copy of JS-modules zip-open 1.22.0 (PR 1085, squash 43d450b). `src/zip-start.js` keeps it packed in the page (`#nfm-zip-src`) and starts it at the first quiet moment or the first zip. `readArchive` in `src/app/10-data.js` calls `ZipOpen.expandBlob(file, name)`. Saved files, layouts and settings are not affected. Same limits and notes (tests in `test/archive.test.js`, `test/fuzz.test.js` unchanged apart from the module name).
+
+### Details
+Whole open (read file, unpack, `importAny`), middle of 5 rounds x 3 runs, before / now in ms, Chromium 156.0.8078.79 / Firefox 158.0 / WebKitGTK 2.54.5: 120,000-row Excel sheet 1141/263, 1180/257, 1196/265; 3-sheet workbook 247/84, 267/113, 288/107; zip of zips and Excel 258/94, 277/112, 285/106; 600 small CSVs 193/191, 291/260, 214/219; 12 MB of maps 395/360, 527/499, 495/468; one 1.2 MB CSV 84/82, 106/106, 76/73; one 4.7 MB CSV 267/262, 309/317, 252/252. Zip opened the moment the page loads (small nested zip): 272/144, 291/156, 332/190. Page load event, 15 loads: 108.6/108.3 and 159/157 (Chromium, Firefox). Page size 2238 KB to 2318 KB (+80 KB, module packed). Harness: `bench/zip-open-switch/` (`ab.js`, `first-open.js`, `sum.js`).
+
+### Deep
+First try ran zip-open inline with the page: start-up +8 ms (+7%) in Chromium, over the 5% line, so it was changed to packed text started at idle (`NFMZip`). Same files and notes as the old reader on 7 files and 400 damaged variants (flipped bits, cut-off files). Not switched on: the module also opens `.gz`; the Data tab still accepts only zip, xlsx and xlsm (no new setting).
+
 ## 2026.12.13 · Loading a large file
 
 ### Quick

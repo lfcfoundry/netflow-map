@@ -2,7 +2,7 @@
  * Run: node --expose-gc test/fuzz.test.js [seconds]   (default 90 s of random cases, then fixed leak and dense-link checks) */
 'use strict';
 const assert = require('assert'), zlib = require('zlib');
-const I = require('../src/importers.js'), U = require('../src/unpack.js'), E = require('../src/engine.js'), Z = require('./zipmake.js');
+const I = require('../src/importers.js'), U = require('../vendor/zip-open.js'), E = require('../src/engine.js'), Z = require('./zipmake.js');
 const BUDGET = (Number(process.argv[2]) || 90) * 1000, T0 = Date.now(), gc = global.gc || (() => {});
 let fails = 0, checks = 0;
 let tLast = Date.now();   /* NFM_TIMES=1 puts the seconds since the last line in front of every line: where the time goes */
