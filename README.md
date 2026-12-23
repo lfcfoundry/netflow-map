@@ -12,6 +12,12 @@
 
 Copyright (c) 2026 LFC Foundry. MIT License. Forged by LFC Foundry.
 
+**At a glance**
+
+- **The problem:** A list of links hides its shape: what depends on what, where flows pile up, which groups barely touch.
+- **What you get:** Drop in a table, Excel, JSON, notes or a graph file and get one of sixteen views, up to 100,000 items.
+- **Safe by design:** One file, offline, nothing uploaded, MIT.
+
 ## What it is and how it works
 
 Netflow Map is a free tool for seeing and analyzing how things connect and flow. It works with any kind of linked data: links and nodes, edges and vertices, pages and choices.
