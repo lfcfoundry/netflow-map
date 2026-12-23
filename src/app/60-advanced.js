@@ -1,9 +1,9 @@
 /*!
  * Netflow Map app, part 8: the Advanced tab (layout and fold settings, check this device; the simulation lives here too). Copyright (c) 2026 LFC Foundry. MIT License.
  */
-S.A = { mode: 'random', runs: 2000, weights: false, amounts: false };
+S.A = { mode: 'random', runs: 2000, weights: false };
 var AKEY = function () { return 'nfm-a:' + (S.graph.name || 'Untitled'); };
-function loadAdv() { S.A = Object.assign({ mode: 'random', runs: 2000, weights: false, amounts: false }, (function () { try { return JSON.parse(LS.get(AKEY()) || '{}'); } catch (e) { return {}; } })()); }
+function loadAdv() { S.A = Object.assign({ mode: 'random', runs: 2000, weights: false }, (function () { try { return JSON.parse(LS.get(AKEY()) || '{}'); } catch (e) { return {}; } })()); }
 var saveAdv = debounce(function () { LS.set(AKEY(), JSON.stringify(S.A)); }, 400);
 HOOKS.graph.push(function () { loadAdv(); if (S.tab === 'adv') renderAdv(); });
 TAB_HOOKS.adv = function () { renderAdv(); };
