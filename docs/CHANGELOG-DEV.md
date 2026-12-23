@@ -4,6 +4,14 @@ Copyright (c) 2026 LFC Foundry. MIT License.
 
 What changed in each build, newest first, for developers, in three depths: Quick (what changed and whether saved files, saved layouts or settings are affected), Details (where it lives, numbers with the browser named) and Deep (design reasons, tests, what was tried). People who use the app read CHANGELOG.md. Builds are stamped `year.month.day.HHMM` (US Eastern). Builds before 2026.10.26 are backfilled from the build log; their Details give the browsers each build was tested in, and docs/BENCHMARKS.md holds the measurements.
 
+## 2026.12.23.1642 · Table Sankeys draw the amounts
+
+### Quick
+A from, to, amount table now gets true band widths. The view settings gain `amounts` (kept in the browser and in `.json.lfc` map files). Maps saved before this build keep their old look until the table is brought in again.
+
+### Details
+The engine's `o.amounts` path was never reachable: its switch `S.A.amounts` had no code that set it. `ingest` (`src/app/10-data.js`) now sets `V.amounts` for any edges table with a weight column (auto-opened or not), `src/app/30-map.js` reads it, `S.A.amounts` is removed. Flow maps and the built-in examples are unchanged. New check in `test/browser.test.js` (widths 9 to 1, before and after a map file round trip).
+
 ## 2026.12.17 · Zip and Excel files open with zip-open 1.22.0
 
 ### Quick

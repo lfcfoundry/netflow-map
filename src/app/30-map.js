@@ -66,7 +66,7 @@ function engineOpts() {
   if (S.simSnap) o.sim = S.simSnap;
   if (hasStates()) { o.state = curState(); if (V.widthBy === 'weight') o.widthMax = stateWidthMax(); }
   S.simUsed = S.simVer;
-  if (S.A.amounts && V.view === 'sankey' && V.widthBy) o.amounts = true;
+  if (V.amounts && V.view === 'sankey' && V.widthBy) o.amounts = true;
   if (V.view === 'sankey') o.sk = skSettings();
   return o;
 }

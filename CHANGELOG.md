@@ -6,6 +6,10 @@ What changed in Netflow Map, in plain words, newest first. Developer notes, in t
 
 Tested one browser at a time in Firefox 158.0, ungoogled-chromium 156.0.8078.79 and WebKitGTK 2.54.5 (the December 17 build; earlier builds used Firefox 158.0, ungoogled-chromium 155 and WebKitGTK 2.52.6). Not tested for any build: Safari itself, any iPhone, Chrome on a phone.
 
+## December 23
+
+- A table with from, to and amount columns now draws its Sankey band widths from the amounts, from every start (2026.12.23.1642). Before, the bands came out equal. Reload and saved map files keep this.
+
 ## December 17
 
 - Excel files and zips open with the shared zip reader (Dec 17, zip-open 1.22.0): a 120,000-row Excel sheet opens in 0.26 s instead of 1.14 s in Chromium 156 (1.18 to 0.26 s in Firefox 158, 1.20 to 0.27 s in WebKitGTK 2.54.5), a 3-sheet workbook 2.5 to 3x faster, and zips of plain CSV files open the same or up to 11% faster; every opened file and note is identical and page start-up is unchanged. Tested in those three browsers, not GNOME Web.

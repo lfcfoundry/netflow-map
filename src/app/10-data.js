@@ -104,6 +104,8 @@ function afterRead(files, opts, res, open) {
     if (res.ix && !merged) HANDIX = { g: g, fi: res.ix.fi, ti: res.ix.ti, kinds: res.ix.kinds };   /* where each link's ends sit and the link kinds, worked out by the worker */
     if (res.prof && !merged) HANDPROF = { g: g, p: res.prof };   /* the worker worked out the column profile while it read the file */
     setGraph(g, true, merged); shareTextSoon();
+    /* a table with from, to and amount columns: the Sankey draws those amounts (kept with the view, so reload and the map file keep it) */
+    if (!merged && res.kind === 'table' && res.mapping && res.mapping.mode === 'edges' && res.mapping.cols.weight !== undefined) setV({ amounts: true }, 'none');
     if (open && !merged && cleanRead(res, g)) { autoOpen(res, g); return; }   /* a table that reads cleanly goes straight to the map (a Sankey when it has from, to and a weight); anything unclear stops here on the Data tab */
     $('report').scrollIntoView({ behavior: 'auto', block: 'nearest' });
   }

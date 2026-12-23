@@ -155,6 +155,13 @@ async function open() {
     await D.wait(() => NFM.state.scene && NFM.state.scene.view === 'sankey' && NFM.pending() === 0, null, 20000);
     const halo = await ev(() => NFM.state.scene.labels.filter((l) => l.halo).map((l) => l.t));
     say(halo.indexOf('Savings') >= 0, 'a Sankey name in a middle column carries a background-colored halo so it reads over the bands: ' + halo.join(', '));
+    /* the bands are as wide as the amounts, from every start (900, 400, 300 and 100: the widest is 9 times the narrowest), and a saved map keeps that */
+    const bands = () => ev(() => { const L = NFM.state.L, f = Array.from(L.edges, (e) => e.flow); return [!!L.amounts, Math.round(Math.max.apply(null, f) / Math.min.apply(null, f) * 100) / 100, NFM.state.V.widthBy]; });
+    const bw = await bands();
+    const kept = await ev(async () => { const b = await NFM.mapFileBytes(); await NFM.openMapBytes(b); return !!NFM.state.V.amounts; });
+    await D.wait(() => NFM.state.scene && NFM.state.scene.view === 'sankey' && NFM.pending() === 0, null, 20000);
+    const bw2 = await bands();
+    say(bw[0] && bw[1] === 9 && kept && bw2[0] && bw2[1] === 9, 'a from, to, amount Sankey draws the amounts as band widths, also after saving and opening the map file: ' + bw.join(', ') + ' then ' + bw2.join(', '));
     /* amounts with the names and notes on the picture (netflow-scene 1.9.0) */
     await ev(() => { const k = NFM.state.V.sk; NFM.setV({ sk: Object.assign({}, k, { valueLabel: 'inline', unit: '$', notes: [{ text: 'All money: {total}', x: 0.5, y: 0.05, align: 'c', size: 14 }] }) }, 'look'); });
     await D.wait(() => NFM.state.scene && NFM.state.scene.labels.some((l) => l.note) && NFM.pending() === 0, null, 20000);
