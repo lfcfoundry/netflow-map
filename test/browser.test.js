@@ -1644,7 +1644,9 @@ async function open() {
       const same = () => { const c = document.querySelector('[data-net]'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 40) if (d[i]) n++; return n; }; o.ink = same();
       btn('.alk-panel', 'Weight').click(); const t = st().turn; await till(() => st().done === t); o.only = st().head; o.lines2 = st().lines; o.saved = JSON.stringify(NFM.state.V.alike.w);
       NFM.alike.pair('Boat 1', 'Boat 7'); await till(() => document.querySelector('.alk-card table')); o.why = document.querySelector('.alk-card').innerText.replace(/\s+/g, ' ');
-      btn('.alk-tabs', 'Grid').click(); await sl(60); o.grid = document.querySelector('[data-grid]').width > 100 && document.querySelectorAll('.fam').length; btn('.alk-lens', 'Everything').click(); const t2 = st().turn; await till(() => st().done === t2); o.head = st().head;
+      { const pix = () => { const c = document.querySelector('[data-grid]'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let h = 7; for (let i = 0; i < d.length; i++) h = h * 31 + d[i] | 0; return h; };   /* the grid sorts itself into place and ends on exactly the picture drawn at once */
+        btn('.alk-tabs', 'Grid').click(); await sl(60); const a = pix(); o.mixed = st().moving; await till(() => !st().moving); const b = pix(), d = Array.from(document.querySelectorAll('.alk-panel select')).pop(); d.dispatchEvent(new Event('change')); o.sorted = a !== b && b === pix() && !st().moving; }
+      o.grid = document.querySelector('[data-grid]').width > 100 && document.querySelectorAll('.fam').length; btn('.alk-lens', 'Everything').click(); const t2 = st().turn; await till(() => st().done === t2); o.head = st().head;
       o.wide = document.documentElement.scrollWidth <= innerWidth; btn('.alk-tabs', 'Network').click();
       g.nodes.forEach((x) => { x.attrs = {}; delete x.group; }); NFM.setGraph(JSON.parse(JSON.stringify(g))); o.links = await till(() => st().ready && st().on[0] === 'links');
       NFM.setGraph({ name: 'few', start: 'a', nodes: [{ id: 'a', label: 'a' }, { id: 'b', label: 'b' }], edges: [{ from: 'a', to: 'b' }] }); o.few = await till(() => /at least 5/.test(document.querySelector('.alk-wait').textContent)); return o;
@@ -1652,6 +1654,7 @@ async function open() {
     say(r.ready && r.on === 'concepts,language,nouns,features,facts' && r.lines > 30 && r.fams === 5 && r.ink > 50, `the Alike tab joins alike items and sorts them into families: ${JSON.stringify(r)}`);
     say(/weight/i.test(r.only || '') && r.lines2 > 0 && /"features":0/.test(r.saved || ''), 'choosing one column joins by it alone and is kept with the view settings');
     say(/The same .*red.*Close numbers/.test(r.why || '') && r.grid === 5 && r.wide, 'a pair says what it has in common, and the grid shows the same families');
+    say(r.mixed && r.sorted, 'the grid opens mixed up, sorts itself, and ends on exactly the picture drawn at once');
     const v = await ev(async () => {   /* the Senate example: opens in the tab, colored by party, and is picked by year and by type */
       const till = async (f) => { for (let i = 0; i < 400 && !f(); i++) await new Promise((ok) => setTimeout(ok, 25)); return !!f(); }, st = () => NFM.alike.state(), press = async (q, t) => { Array.from(document.querySelectorAll('.axes [data-q=' + q + '] button')).find((b) => b.textContent === t).click(); const n = st().turn; await till(() => st().done === n); };
       NFM.showTab('data'); const s = document.getElementById('examples'); s.value = 'senate'; document.getElementById('b-example').click(); const o = { ready: await till(() => NFM.state.tab === 'alike' && st().ready && st().n === 69) }; if (!o.ready) return o;

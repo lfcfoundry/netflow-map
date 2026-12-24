@@ -4,6 +4,15 @@ Copyright (c) 2026 LFC Foundry. MIT License.
 
 What changed in each build, newest first, for developers, in three depths: Quick (what changed and whether saved files, saved layouts or settings are affected), Details (where it lives, numbers with the browser named) and Deep (design reasons, tests, what was tried). People who use the app read CHANGELOG.md. Builds are stamped `year.month.day.HHMM` (US Eastern). Builds before 2026.10.26 are backfilled from the build log; their Details give the browsers each build was tested in, and docs/BENCHMARKS.md holds the measurements.
 
+## 2026.12.24.1654 · The grid sorts itself, and moving dots while you wait
+
+### Quick
+No change to saved files or settings. New on screen: the Alike tab's Grid plays a short sort (about 2 s) each time it is opened, and its squares follow Color by.
+
+### Details
+`src/app/39-alike.js`: `sortIn()` shuffles the finished grid and glides its rows, then its columns, into place; each frame copies whole rows or columns, one copy for each item (slowest 5% of frames 1 ms at 103 senators, ungoogled Chromium). `draw()` colors squares by Color by when one is picked; family numbers are then black on white or white on black. `gathering()` is the waiting picture, made of CSS moves only, so it keeps going while the page is busy. Reduced motion skips both. `src/app/00-core.js`: `h()` accepts CSS custom properties in `style`.
+`docs/testers/alike.html`: a new measured scene, Grid, sorting itself, with a caption for each step and one pair circled; moving dots while the app opens, while a map is compared and while the results are added up.
+
 ## 2026.12.24.1107 · CSV names come back as they were; no empty moment in the tour
 
 ### Quick
