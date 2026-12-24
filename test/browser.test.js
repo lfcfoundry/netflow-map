@@ -252,6 +252,19 @@ async function open() {
     });
     say(r.longAuto.n < r.longAll.n && r.longAuto.fills === 2 && r.longAll.fills === 1 && r.shortAuto.n === r.shortAll.n && r.shortAuto.fills === 1, 'Charts tab, bars: 25 categories give ' + JSON.stringify(r.longAuto) + ' (10 + a gray Others) and with All ' + JSON.stringify(r.longAll) + '; 12 categories stay ' + JSON.stringify(r.shortAuto));
   }
+  {   /* Drag through time: a finger along the picked item's path moves the year there and back, the picture stays put and full, and a table of one row for each item and year gets all its rows back */
+    const r = await ev(async () => {
+      const wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), frame = () => new Promise((ok) => requestAnimationFrame(ok)), pick = () => { const s = Array.from(document.querySelectorAll('#charts-side select')).find((x) => Array.from(x.options).some((o) => o.value === 'path')); s.value = 'path'; s.dispatchEvent(new Event('change', { bubbles: true })); };
+      const rows = ['town,shire,year,jobs,rent']; for (let t = 0; t < 12; t++) for (let y = 0; y < 21; y++) rows.push('Town ' + t + ',Shire ' + t % 3 + ',' + (2000 + y) + ',' + (100 + t * 40 + y * (10 + t)) + ',' + (500 + t * 9 + y * y * (t + 1)));
+      await NFM.ingest([{ name: 'towns.csv', text: rows.join('\n') }]); await wait(300); NFM.showTab('charts'); await wait(200); pick(); await wait(200); const again = document.querySelector('.pth.none .again'), links = NFM.state.graph.edges.length; if (!again) return { fail: 'no button to read every row' }; again.click(); await wait(400);
+      const P = NFM.charts().path, s = () => P.state(), cv = P.root.querySelector('canvas'), n = s().years - 1, box = cv.getBoundingClientRect(), send = (k, x, y) => cv.dispatchEvent(new PointerEvent(k, { pointerId: 1, isPrimary: true, bubbles: true, clientX: box.left + x, clientY: box.top + y, buttons: 1 }));
+      let jump = 0, moved = 0, was = s().at; const go = async (i, k) => { const p = s().spot(i); send(k || 'pointermove', p[0], p[1]); for (let f = 0; f < 4; f++) { await frame(); const a = s().at, b = cv.getBoundingClientRect(); jump = Math.max(jump, Math.abs(a - was)); was = a; if (b.top !== box.top || b.height !== box.height) moved++; } };
+      await go(0, 'pointerdown'); for (let i = 1; i <= n; i++) await go(i); const end = s().at, head = s().head; for (let i = n - 1; i >= 0; i--) await go(i); send('pointerup', 0, 0); await wait(200);
+      const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let ink = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) ink++;
+      return { links, rows: NFM.state.graph.edges.length, items: s().items, years: s().years, end, back: s().at, jump, moved, head, ink: ink / (d.length / 4) }; });
+    say(!r.fail && r.links === 12 && r.rows === 252 && r.items === 12 && r.years === 21, 'Charts tab, Drag through time: every row of a table with one row for each item and year is read back ' + JSON.stringify(r));
+    say(r.end > 18 && r.back < 2 && r.moved === 0 && r.ink > .02 && /2020/.test(r.head), 'Charts tab, Drag through time: the year follows the finger to the end and back, and the picture never moves');
+  }
   await ev(() => NFM.showTab('data')); await set('#examples', 'story'); await click('#b-example'); await click('#tabbtn-map');   /* the story map again for the blocks below */
   await D.wait(() => NFM.state.scene && NFM.manager() && NFM.manager().r && !NFM.state.graph.nodes.some((n) => n.id === 'r59'), null, 30000);
 

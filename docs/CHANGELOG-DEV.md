@@ -4,6 +4,19 @@ Copyright (c) 2026 LFC Foundry. MIT License.
 
 What changed in each build, newest first, for developers, in three depths: Quick (what changed and whether saved files, saved layouts or settings are affected), Details (where it lives, numbers with the browser named) and Deep (design reasons, tests, what was tried). People who use the app read CHANGELOG.md. Builds are stamped `year.month.day.HHMM` (US Eastern). Builds before 2026.10.26 are backfilled from the build log; their Details give the browsers each build was tested in, and docs/BENCHMARKS.md holds the measurements.
 
+## 2026.12.24.1658 · Drag through time, and the 5,000-file limit holds for dropped folders
+
+### Quick
+No format change. A new chart kind, `path`, in the Charts tab, and a new example on the Data tab (183 countries, 1990 to 2024, World Bank, CC BY 4.0).
+
+### Details
+`src/app/38-path.js`: this chart places each item by two numbers and moves all of them through the years as one is pulled along its own line. It reads columns named by year, or one row for each item and year. When repeated rows were left out on import, the chart offers to read them all; Undo brings the old map back. One picture takes 0.9 ms in ungoogled Chromium 156 and 5 ms in Firefox 158 at phone size, at 60 FPS in both.
+`src/app/10-data.js`: `walkEntry()` keeps a place for a file before its lookup starts and stops asking folders for more once a file has been refused; `filesFromDrop()` and `filesFromInput()` say "Only the first 5,000 files were read." when files were left out. Exactly 5,000 files give no note.
+
+### Deep
+Based on DimpVis (Kondo and Collins 2014); see the credits. Year jumps under the finger went from 820 to 495 over 366 pretend trips, at the same accuracy (middle error 1.5 to 1.6 years); what is left slides in over about 0.1 s.
+Lookups answer later, so the old count was still 0 when every file of a folder had passed the check. Folder batches (about 100 names each) are now walked one after another, so a folder of 30,000 files is not listed to the end.
+
 ## 2026.12.24.1654 · The grid sorts itself, and moving dots while you wait
 
 ### Quick

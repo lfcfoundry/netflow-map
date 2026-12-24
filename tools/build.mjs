@@ -44,7 +44,7 @@ const gifSrc = jsMin(['src/gif.js', 'src/gifx.js', 'src/gifgl.js', 'src/gif-work
 const alikeSrc = deflateRawSync(Buffer.from(jsMin(['vendor/lfc-similar.js', 'src/alike.js', 'src/alike-worker.js'].map((p) => rd(p)).join('\n'), 'alike'), 'utf8'), { level: 9 }).toString('base64');
 const wordTab = readFileSync(join(root, 'vendor/word-lists/tables.json')), wordLen = Buffer.alloc(4); wordLen.writeUInt32LE(wordTab.length);
 const wordSrc = deflateRawSync(Buffer.concat([wordLen, wordTab, readFileSync(join(root, 'vendor/word-lists/vec.bin'))]), { level: 9 }).toString('base64');
-const voteSrc = deflateRawSync(Buffer.from(JSON.stringify(['senate-votes-2019-2026', 'house-votes-2019-2026', 'senate-votes-2015-2018', 'house-votes-2015-2018', 'senate-votes-1965-2026'].map((k) => JSON.parse(rd('src/examples/' + k + '.json'))))), { level: 9 }).toString('base64');
+const voteSrc = deflateRawSync(Buffer.from(JSON.stringify(['senate-votes-2019-2026', 'house-votes-2019-2026', 'senate-votes-2015-2018', 'house-votes-2015-2018', 'senate-votes-1965-2026', 'countries-1990-2024'].map((k) => JSON.parse(rd('src/examples/' + k + '.json'))))), { level: 9 }).toString('base64');
 const wordLic = ['wordnet', 'potion-base-8M'].map((k) => rd('vendor/word-lists/LICENSE-' + k + '.txt').trim()).join('\n\n'); bad('word list licenses', wordLic);
 const css = cssMin(rd('src/app.css')); bad('app.css', css);
 let html = rd('src/index.template.html');
