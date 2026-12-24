@@ -4,7 +4,7 @@ Copyright (c) 2026 LFC Foundry. MIT License.
 
 What changed in each build, newest first, for developers, in three depths: Quick (what changed and whether saved files, saved layouts or settings are affected), Details (where it lives, numbers with the browser named) and Deep (design reasons, tests, what was tried). People who use the app read CHANGELOG.md. Builds are stamped `year.month.day.HHMM` (US Eastern). Builds before 2026.10.26 are backfilled from the build log; their Details give the browsers each build was tested in, and docs/BENCHMARKS.md holds the measurements.
 
-## 2026.12.24.1028 · Line up, calm names, a tour with one pattern
+## 2026.12.24.1047 · Line up, calm names, a tour with one pattern
 
 ### Quick
 `S.V.alike.mode` can now be `line`; older builds read it as the network. No other saved format changes.
@@ -18,6 +18,8 @@ What changed in each build, newest first, for developers, in three depths: Quick
 ### Deep
 Counted by watching every name drawn on the network while eleven years play, 443 x 760, Chromium 156, 24 s: 30 names a second appeared at full strength in one frame and 32 vanished before, 0 and 0 after; names that moved over 14 px in one frame fell from 6.9 to 0.5 a second. The cost is fewer names at once, 18 before and 14 after. On the label research recorder (fixed clock) the average is 10 names and 0.25 touching pairs a frame; deciding only when names already touch showed 11 names and 0.78 pairs. Ideas taken from the research: Been, Daiches and Yap 2006 (a name should not come and go) and Vaaraniemi and others 2012 (steady beats perfect).
 The network's three lines for each senator hide how far apart the two parties are, since two groups 40 or 90 points apart both read as two clusters. A line with real distances shows it.
+
+**Movement, checked by stepping the page's clock 1/60 s at a time and comparing every picture of the tour** (Chromium 156, 443 x 760, 5,584 pictures): Play used to come to a full stop at every year and now flows through, slowing near each one. When a condition took out the first group, the average line jumped onto the other group's place (53,625 points of the picture changed in one step): an average now belongs to its group, and stacks, averages and dimming slide. Switching between Network and 3D moved every dot at once (21,054 points): they now glide for 0.9 s. Cameras ride a spring that sets off gently and takes the same time at any frame rate; before, they moved a fixed share per frame.
 
 ## 2026.12.24.1015 · The last good copy of a big map stays until the new one is stored
 
