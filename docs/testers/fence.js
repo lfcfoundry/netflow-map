@@ -22,7 +22,7 @@ var Fence = (function () {
     var t = texts[page]; if (!t) { var r = await fetch(page, { cache: 'no-store' }); if (!r.ok) throw new Error('could not load ' + page); t = await r.text(); if (!/<head>/i.test(t)) throw new Error('not an app page: ' + page); texts[page] = t; }
     var s = '<script>(' + setup + ')(' + JSON.stringify(PRE) + ',' + JSON.stringify(seed || {}).replace(/</g, '\\u003c') + ')<\/script>', i = t.search(/<head>/i) + 6, old = url;
     url = URL.createObjectURL(new Blob([t.slice(0, i), s, t.slice(i)], { type: 'text/html' }));
-    await new Promise(function (ok, bad) { frame.onload = ok; frame.onerror = bad; frame.src = url; }); if (old) URL.revokeObjectURL(old);
+    await new Promise(function (ok, bad) { frame.onload = function () { if (frame.contentWindow.location.href !== 'about:blank') ok(); }; frame.onerror = bad; frame.src = url; });   /* a late load event of the blank page before it does not count */ if (old) URL.revokeObjectURL(old);
     if (!frame.contentWindow.__fenced) { frame.src = 'about:blank'; throw new Error('this browser cannot give the tester its own storage, so it did not start'); }
     return t;
   }
