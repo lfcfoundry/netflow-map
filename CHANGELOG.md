@@ -8,6 +8,11 @@ Tested one browser at a time in Firefox 158.0, ungoogled-chromium 156.0.8078.79 
 
 ## December 24
 
+- Alike tab in 3D (2026.12.24.0940): turn the network with a finger or the Turn button. New zoom buttons, and tapping a family zooms to it, flat or in 3D.
+- Alike tab (2026.12.24.0940): add conditions to show only some items, such as one party with a number above a line you slide. Several conditions work together.
+- New example (2026.12.24.0940): sixty years of the Senate, 1965 to 2026. Pick a year, or press Play the years, and only the senators of that time are shown.
+- Alike tab (2026.12.24.0940): percentages that run across most of 0 to 100 are now compared by their real size, so 16% and 80% are never close. Some lines in the Congress examples change.
+- Our online Alike tester is now a guided tour of those sixty years that measures the app as it plays, in about a minute and a half.
 - Fixed: a question about tuning, or a note that the app is open in another tab, could cover our tester pages on a real phone. The app itself has not changed.
 - Fixed: our three online tester pages could replace the map saved in your browser, and the Layout run in two of them deleted what other LFC Foundry apps had saved there. Testers now use their own separate storage. The app itself has not changed.
 - Alike tab (2026.12.24.0132): the headline now names the biggest thing the picture shows, such as two parties with no line between them or two senators who stand apart. Numbers that are votes are called votes.
