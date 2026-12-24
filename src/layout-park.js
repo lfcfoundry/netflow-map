@@ -3,7 +3,7 @@
  * When a big map has been left alone for a few seconds, the layout's list of links (`L.edges`) is packed by memory-compression (vendor/memory-compression.js) and the plain objects are let go.
  * Reading `L.edges` brings the objects back exactly (the same fields and values), `L.edgeAt(i)` reads one link without bringing the rest back, and the park starts again after the next quiet spell.
  * The item list (`L.nodes`) is left alone on purpose: the picture's items point at those very objects, so packing them frees nothing (measured: +4 MB at 30,000 items).
- * Nothing about the picture changes: a packed list is checked against the originals on a sample before the originals are let go, and anything that does not match is left alone.
+ * Nothing about the picture changes: a packed list is checked against the originals on a sample (and on every link with a very large whole number) before the originals are let go, and anything that does not match is left alone.
  */
 (function (root) {
   'use strict';
@@ -18,6 +18,20 @@
     if (ka.length !== kb.length) return false;
     for (i = 0; i < ka.length; i++) { if (!Object.prototype.hasOwnProperty.call(b, ka[i]) || !sameRow(a[ka[i]], b[ka[i]], depth + 1)) return false; }
     return true;
+  }
+
+  /* A whole number past 16,777,216 (the last one a short decimal can hold exactly) anywhere in a link's own fields or lists. */
+  function bigWhole(v) { return typeof v === 'number' && (v > 16777216 || v < -16777216) && Math.floor(v) === v; }
+  function holdsBig(row) {
+    for (var k in row) { var v = row[k]; if (bigWhole(v)) return true; if (Array.isArray(v)) for (var i = 0; i < v.length; i++) if (bigWhole(v[i])) return true; }
+    return false;
+  }
+  /* Pack one piece. The packer (memory-compression 4.2.4) can round such numbers when they share a column with short decimals like 12.5 (123456789 came back as 123456792), and a few of them slip past the sample check in finish(),
+     so every link that holds one is read back and compared here. A difference throws, and the caller then leaves the whole list as it is. Pieces without such numbers cost only the look. */
+  function packPiece(MC, rows) {
+    var u8 = MC.pack(rows, { mode: 'fast' }), back = null, i;
+    for (i = 0; i < rows.length; i++) if (holdsBig(rows[i])) { if (!back) back = MC.unpack(u8); if (!sameRow(rows[i], back[i], 0)) throw new Error('a large number would change'); }
+    return u8;
   }
 
   /** o: { delay: ms quiet before packing, min: smallest list to bother with, alive(): is this layout still the one on screen, hold(): true while something is using the objects, done(): called after packing } */
@@ -94,7 +108,7 @@
         if (gone || touchedAt !== t0 || (o.hold && o.hold())) { dropPartial(); schedule(); return; }
         var j = jobs.shift();
         if (!j) { finish(); return; }
-        try { K[j.k + ':' + Math.floor(j.from / CHUNK)] = MC.pack(live[j.k].slice(j.from, j.from + CHUNK), { mode: 'fast' }); } catch (e) { refused = true; dropPartial(); return; }
+        try { K[j.k + ':' + Math.floor(j.from / CHUNK)] = packPiece(MC, live[j.k].slice(j.from, j.from + CHUNK)); } catch (e) { refused = true; dropPartial(); return; }
         setTimeout(next, 0);
       })();
     }
@@ -116,7 +130,7 @@
     }
     function startNowSync() {
       K = {};
-      try { KEYS.forEach(function (k) { cnt[k] = live[k].length; for (var i = 0; i < live[k].length; i += CHUNK) K[k + ':' + Math.floor(i / CHUNK)] = MC.pack(live[k].slice(i, i + CHUNK), { mode: 'fast' }); }); } catch (e) { refused = true; dropPartial(); return; }
+      try { KEYS.forEach(function (k) { cnt[k] = live[k].length; for (var i = 0; i < live[k].length; i += CHUNK) K[k + ':' + Math.floor(i / CHUNK)] = packPiece(MC, live[k].slice(i, i + CHUNK)); }); } catch (e) { refused = true; dropPartial(); return; }
       finish();
     }
 

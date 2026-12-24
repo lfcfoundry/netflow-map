@@ -8,6 +8,7 @@ Tested one browser at a time in Firefox 158.0, ungoogled-chromium 156.0.8078.79 
 
 ## December 24
 
+- Fixed (2026.12.24.1001): on maps with 20,000 or more links, a very large link amount (above about 16.7 million) could read slightly wrong after the map had been left alone for a few seconds, such as 123,456,792 instead of 123,456,789. Only when other links used decimals. Saved maps and exports were always right.
 - Alike tab in 3D (2026.12.24.0940): turn the network with a finger or the Turn button. New zoom buttons, and tapping a family zooms to it, flat or in 3D.
 - Alike tab (2026.12.24.0940): add conditions to show only some items, such as one party with a number above a line you slide. Several conditions work together.
 - New example (2026.12.24.0940): sixty years of the Senate, 1965 to 2026. Pick a year, or press Play the years, and only the senators of that time are shown.
