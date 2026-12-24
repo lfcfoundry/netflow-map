@@ -12,7 +12,7 @@ const path = require('path');
   const once = async (kind) => {
     await D.goto('about:blank'); await D.goto('file://' + files[kind]);
     return D.page.evaluate(() => new Promise((res) => {
-      const t = setInterval(() => {   // the packed page unpacks first and builds the app afterwards, so wait for the app object
+      const t = setInterval(() => {   // the packed page unpacks first and builds the app afterward, so wait for the app object
         if (typeof NFM === 'undefined') return;
         clearInterval(t);
         const n = performance.getEntriesByType('navigation')[0] || {}, p = performance.getEntriesByName('first-contentful-paint')[0] || performance.getEntriesByName('first-paint')[0], appAt = performance.now();

@@ -195,7 +195,7 @@ function makeGif(o, progress, stop) {
         /* pass 1: the main pictures give the colors */
         var shots = [], ki, kb;
         for (ki = 0; !vw && ki < keys.length; ki++) {
-          if (stop()) throw new Error('cancelled'); if (failed) throw failed;
+          if (stop()) throw new Error('canceled'); if (failed) throw failed;
           kb = await filterBuf(await renderPic(keys[ki])); cache.set(keys[ki], kb); shots.push(kb.slice(0)); done++; await tick('Looking at the colors…');
         }
         var sz = NFMGifFx.SIZES[o.small] || NFMGifFx.SIZES.small; if (!vw) await ask(0, { t: 'palette', bufs: shots, colors: sz[1], tol: sz[2] }, shots, 'ready'); shots = null;
@@ -203,7 +203,7 @@ function makeGif(o, progress, stop) {
         var ahead = [], next = 0, sent = 0, window_ = dpool ? Math.max(pool.n + 1, dpool.n * 2) : pool.n + 1, encP = [];
         while (sent < plan.length) {
           while (next < plan.length && ahead.length < window_) {
-            if (stop()) throw new Error('cancelled'); if (failed) throw failed;
+            if (stop()) throw new Error('canceled'); if (failed) throw failed;
             var p = plan[next++], buf = cache.get(p), pr;
             if (buf) { cache.delete(p); pr = Promise.resolve(buf); } else if (dpool) { pr = renderPic(p).then(filterBuf); } else { pr = filterBuf(renderItem(p)); await gifGive(); }
             ahead.push({ p: p, pr: pr });
@@ -329,7 +329,7 @@ function runGif() {
   }).then(function (res) {
     if (changed()) throw new Error('changed');
     res.url = URL.createObjectURL(new Blob([res.bytes], { type: res.video === 'mp4' ? 'video/mp4' : res.video === 'webm' ? 'video/webm' : 'image/gif' })); GX.result = res;
-  }).catch(function (err) { GX.msg = err.message === 'cancelled' ? 'Canceled.' : err.message === 'changed' ? 'The data changed while the GIF was being made, so it was dropped. Make it again.' : err.message === 'superseded' ? 'The settings changed while working. Try again.' : 'The GIF could not be made: ' + err.message; }).then(function () {
+  }).catch(function (err) { GX.msg = err.message === 'canceled' ? 'Canceled.' : err.message === 'changed' ? 'The data changed while the GIF was being made, so it was dropped. Make it again.' : err.message === 'superseded' ? 'The settings changed while working. Try again.' : 'The GIF could not be made: ' + err.message; }).then(function () {
     GX.running = false; if (S.tab === 'export') renderExport();
   });
 }

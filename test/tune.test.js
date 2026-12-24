@@ -43,8 +43,8 @@ const meth = { sgd1: { ms: 100, truth: 0.151 }, sgd2: { ms: 160, truth: 0.147 },
     const r = await run({ card: false, cpuMs: 60, cardMs: 0, cpuTruth: 0.150, cardTruth: 0, method: meth }, [5000, 10000]); ok(!r.profile.card.use && r.profile.secs.cpu && !r.profile.secs.card, 'profile'); ok(/No usable graphics card/.test(r.verdict), r.verdict);
   });
   await t('stopping gives no profile', async () => {
-    let n = 0; const r = await NFMTune.run({ Client: world({ card: true, cpuMs: 20, cardMs: 5, cpuTruth: 0.15, cardTruth: 0.15, method: meth }), engineSrc: '', getEngine: () => null, makeGraph: graph, sizes: [5000, 10000], big: 0, cancelled: () => ++n > 3 });
-    ok(r.cancelled, 'not cancelled');
+    let n = 0; const r = await NFMTune.run({ Client: world({ card: true, cpuMs: 20, cardMs: 5, cpuTruth: 0.15, cardTruth: 0.15, method: meth }), engineSrc: '', getEngine: () => null, makeGraph: graph, sizes: [5000, 10000], big: 0, canceled: () => ++n > 3 });
+    ok(r.canceled, 'not canceled');
   });
   const chk = (w, n) => NFMTune.checkCard({ Client: world(w), engineSrc: '', getEngine: () => null, makeGraph: graph, n: n || 6000 });
   await t('device check: a faster, equally true card is reported as good with the real numbers', async () => { const r = await chk({ card: true, cpuMs: 120, cardMs: 30, cpuTruth: 0.150, cardTruth: 0.151, method: meth }); ok(r.state === 'ready' && r.verdict === 'good' && r.speedup > 3, JSON.stringify(r)); });

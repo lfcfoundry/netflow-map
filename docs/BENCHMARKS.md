@@ -618,7 +618,7 @@ Everything below was run on the final code (Node 22.22, Chromium 154, Firefox 15
 **Real bugs the new tests found, now fixed**
 1. Outlines and notes with old-Mac (`\r`-only) or Unicode line endings crashed the outline reader. Every reader now splits on all line endings.
 2. A `null` entry in a JSON `links` list (or any non-object) crashed the JSON reader.
-3. Merging many files copied the whole graph once per file (quadratic): 3,000 files now merge in about 1 second. A single bad file among many is skipped with a note instead of cancelling the whole import.
+3. Merging many files copied the whole graph once per file (quadratic): 3,000 files now merge in about 1 second. A single bad file among many is skipped with a note instead of canceling the whole import.
 4. A table with just `id, label, group` columns was read as a list of links (item to label) instead of as items.
 5. The Stress layout writes into fixed-size arrays, and writing past the end of a typed array is silently ignored in JavaScript. A check now throws a clear error if the pair list could ever overflow (the 40 random graphs and the dense-link runs never hit it).
 
@@ -1319,7 +1319,7 @@ Plain takeaway: 1.2 to 2.2 times faster in every engine except one WebKitGTK row
 
 ## 23. Distances 3D: the flat Distances method in three dimensions (2026-10-18)
 
-**What.** A new arrangement, `stress3d` ("Distances 3D (stress)"), in the Network view's arrangement list. It uses the 3D stress code that already started 3D force (pivot items far apart, the links and a few near neighbors, weights 1/hops^2, gradient steps that cool), without the force steps afterwards, and adds the multilevel start of the flat Distances (shrink the piece by about half, lay the smaller copy out, grow it back, polish with 5 gentle sweeps). The multilevel start is used only by this arrangement; 3D force draws exactly the same picture as before. Plain JavaScript only (no WebAssembly yet).
+**What.** A new arrangement, `stress3d` ("Distances 3D (stress)"), in the Network view's arrangement list. It uses the 3D stress code that already started 3D force (pivot items far apart, the links and a few near neighbors, weights 1/hops^2, gradient steps that cool), without the force steps afterward, and adds the multilevel start of the flat Distances (shrink the piece by about half, lay the smaller copy out, grow it back, polish with 5 gentle sweeps). The multilevel start is used only by this arrangement; 3D force draws exactly the same picture as before. Plain JavaScript only (no WebAssembly yet).
 
 **Truth** (hop error, lower is truer; 24 to 60 breadth-first sources in the largest piece; Node, one run each, moderate maps):
 
@@ -1537,7 +1537,7 @@ Size: 327,339 → 331,896 bytes (+4,557, 1.4% larger; higher is worse). The plai
 | second move, old page | 3.1 | 2.0 | 19.0 | 18.0 |
 | second move, new page | 2.5 | 2.0 | 19.0 | 18.0 |
 
-**Pictures.** `test/browser.test.js` now packs the links before the in-place move and checks the list is still packed afterwards, then compares with a full rebuild in Canvas 2D, WebGL 2 and WebGPU: 0.000/255 difference. `test/move-nodes.test.js` compares a packed, moved scene with a new scene packed the same way, exactly.
+**Pictures.** `test/browser.test.js` now packs the links before the in-place move and checks the list is still packed afterward, then compares with a full rebuild in Canvas 2D, WebGL 2 and WebGPU: 0.000/255 difference. `test/move-nodes.test.js` compares a packed, moved scene with a new scene packed the same way, exactly.
 
 **Plain reading.** The hitch at the start of a drag is 1.2 to 3.3 times shorter; Chromium and Firefox are at 8.4 and 6.0 ms (Chromium is at the 8 ms line). Later moves are unchanged within noise (an early 22 ms against 18 ms WebKitGTK reading was timer noise: 19 against 19 with 15 pages). In the two WebKit browsers the rest of the first move is the drawing itself, as in section 30.
 

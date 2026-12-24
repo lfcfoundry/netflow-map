@@ -1,0 +1,87 @@
+'use strict';
+/* The machinery of a guided tour that also measures: the page gives TOUR (its name, words and story), and this plays it in the live app. Copyright (c) 2026 LFC Foundry. MIT License. */
+var $ = function (i) { return document.getElementById(i); }, out = [], done = 0, halt = false, bad = [], good = 0, boxes = new Set(), N, D, sl = function (m) { return new Promise(function (r) { setTimeout(r, m); }); };
+/* one line of the results: ok is true, false, or left out for a plain fact */
+function row(k, v, ok, note) {
+  out.push((ok === undefined ? '' : ok ? 'passed  ' : 'FAILED  ') + k + ': ' + v + (note ? ' (' + note + ')' : '')); if (ok === true) good++; if (ok === false) bad.push(k);
+  var li = document.createElement('li'); [['span', k], ['b', v], ['small', (ok === undefined ? '' : ok ? 'Passed' : 'Failed') + (note ? ', ' + note : '')]].forEach(function (x) { if (!x[1]) return; var e = document.createElement(x[0]); e.textContent = x[1]; if (x[0] === 'b' && ok !== undefined) e.className = ok ? 'good' : 'bad'; li.append(e); }); $('r').append(li);
+}
+function tile(k, v) { var d = document.createElement('div'), b = document.createElement('b'), s = document.createElement('span'); b.textContent = v; s.textContent = k; d.append(b, s); $('t').append(d); }
+var STEPS = TOUR.steps, T0 = 0, clock = 0, LONG = TOUR.seconds;
+function step(t) { if (halt) throw new Error('stopped'); done++; $('n').dataset.t = 'Step ' + done + ' of ' + STEPS + ': ' + t; tickle(); }
+function tickle() { var s = (performance.now() - T0) / 1000, left = Math.max(5, Math.ceil((LONG - s) / 5) * 5); $('p').value = Math.min(98, s / LONG * 100); $('n').textContent = $('n').dataset.t + ' About ' + left + ' s left.'; }
+async function till(f, ms) { var t = performance.now(); while (performance.now() - t < (ms || 30000)) { if (halt) throw new Error('stopped'); try { if (f()) return; } catch (e) { /* not there yet */ } await sl(20); } throw new Error('waited too long'); }
+function pc(a, p) { a = a.slice().sort(function (x, y) { return x - y; }); return a.length ? a[Math.floor((a.length - 1) * p)] : NaN; }
+function btn(sel, t) { var b = Array.from(D.querySelectorAll(sel)).find(function (x) { return x.textContent === t; }); if (!b) throw new Error('no button called ' + t); return b; }
+var opened = [], telling = 0; function tell(y, text) { var c = $('c'), put = function () { $('cy').textContent = y; $('cp').textContent = text; c.className = ''; }; clearTimeout(telling); if (c.hidden) { c.hidden = false; put(); return; } c.className = 'old'; telling = setTimeout(put, 220); }
+var fps = [], change = [], watch = 0, w;
+var frame = function () { return new Promise(function (r) { w.requestAnimationFrame(r); }); };
+/* one scene: counts every frame in which the picture moved, and how long the app worked on each */
+async function scene(label, fn) {
+  var fr = [], on = true, last = 0, from = performance.now(), had = N.alike.state().names.born + N.alike.state().names.gone; N.alike.clearRounds(); (function f(t) { if (last && N.alike.state().moving) fr.push(t - last); last = t; if (on) w.requestAnimationFrame(f); })(0);
+  scene1 = label; try { await fn(); } finally { on = false; scene1 = ''; }
+  var work = N.alike.state().rounds, secs = (performance.now() - from) / 1000, nm = N.alike.state().names; calm[0] += nm.born + nm.gone - had; calm[1] += secs; var s = Math.round(1000 / pc(fr, .95)), m = Math.round(1000 / pc(fr, .5)); if (fr.length < 30) { row(label, 'only ' + fr.length + ' frames', false); return; }
+  fps.push(s); row(label, s + ' FPS', s >= 50, 'wanted: 50 or more; slowest 5% of ' + fr.length + ' frames, the middle is ' + m + ' FPS; the app needs ' + pc(work, .95).toFixed(1) + ' ms of the 16.7 it has for each');
+}
+var calm = [0, 0], bare = [], looks = 0, scene1 = '', lookAt = 0, small = function (n) { var c = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); c.canvas.width = c.canvas.height = n; return c; }, tiny = small(64);
+function filled(c) { if (!c || !c.width) return 0; tiny.clearRect(0, 0, 64, 64); tiny.drawImage(c, 0, 0, 64, 64); var px = tiny.getImageData(0, 0, 64, 64).data, k = 0, m = {}, best = 0, i, q; for (i = 0; i < px.length; i += 4) { q = px[i + 3] < 24 ? 'none' : (px[i] >> 3) + ',' + (px[i + 1] >> 3) + ',' + (px[i + 2] >> 3); m[q] = (m[q] || 0) + 1; if (m[q] > best) best = m[q]; } return 4096 - best; }
+/* what the app shows now: the canvas of the open tab */
+function shown() { return D && Array.from(D.querySelectorAll('[data-net],[data-grid]')).find(function (c) { return c.width && c.getClientRects().length; }); }
+/* is anything on the picture? Looked at from Start to the results, more often between scenes than while one is measured, so an empty screen can't pass unseen. */
+function look() { var now = performance.now(); if (now - lookAt < (scene1 ? 1500 : 200)) return; lookAt = now; var o = $('over'), up = Number(getComputedStyle(o).opacity), k = $('load').className ? 4096 : Math.max(up > .4 ? filled(o) : 0, up < .6 ? filled(shown()) : 0), at = scene1 || $('cy').textContent; looks++; if (k < 24 && bare.indexOf(at) < 0) bare.push(at); }
+async function example(id, n, name) { N.showTab('data'); D.getElementById('examples').value = id; var t = performance.now(); D.getElementById('b-example').click(); await till(function () { var s = N.alike.state(); return N.state.tab === 'alike' && s.ready && s.n === n; }); t = (performance.now() - t) / 1000; opened.push([name, t]); row(name + ', tap to picture', t.toFixed(2) + ' s', t < 2, 'wanted: under 2 s'); return t; }
+function slide(v) { var s = D.querySelector('#tab-alike .alk-years input'); s.value = v; s.dispatchEvent(new w.Event('change')); }
+function tap(sel, t) { if (halt) throw new Error('stopped'); btn(sel, t).click(); }
+/* a soft change of scene: a still of the old picture stays up until the new one is drawn, then fades away over it */
+function still() {
+  var o = $('over'), c = shown(), f = $('f'), r = c && c.getBoundingClientRect(), d = Math.max(1, devicePixelRatio || 1), w0 = f.clientWidth, h0 = f.clientHeight; if (!c) return; o.width = Math.round(w0 * d); o.height = Math.round(h0 * d); var g = o.getContext('2d'); g.scale(d, d); g.fillStyle = w.getComputedStyle(D.documentElement).getPropertyValue('--bg').trim() || '#fff'; g.fillRect(0, 0, w0, h0); g.drawImage(c, r.left, r.top, r.width, r.height); o.className = 'up';
+}
+async function lift() { $('over').className = 'go'; await sl(800); }
+async function cut(fn) { still(); await sl(320); var v = await fn(); await till(function () { return filled(shown()) > 24; }); await sl(150); await lift(); return v; }
+/* while you wait: mixed dots that keep sorting themselves into two groups. It only moves and fades, so it keeps going while the page is busy. */
+for (var q0 = 0; q0 < 24; q0++) { var d0 = document.createElement('i'), w0 = (q0 * 7 + (q0 >> 2)) % 2, m0 = q0 >> 1; if (w0) d0.className = 'b'; [['--x', q0 % 6 * 27 - 68], ['--y', Math.floor(q0 / 6) * 27 - 40], ['--u', (w0 ? 1 : -1) * 62 + (m0 % 3 - 1) * 23], ['--v', Math.floor(m0 / 3) * 23 - 34]].forEach(function (v) { d0.style.setProperty(v[0], v[1] + 'px'); }); d0.style.setProperty('--d', q0 * 37 % 24 * 14 + 'ms'); $('dots').append(d0); }
+function loading(t, now) { $('lt').textContent = t; $('load').className = now ? 'up now' : 'up'; }
+function loaded() { $('load').className = ''; }
+function gridDrawn() { var c = D.querySelector('[data-grid]'), px = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, seen = new Set(); for (var i = 0; i < px.length; i += 4 * 97) seen.add(px[i] << 16 | px[i + 1] << 8 | px[i + 2]); row('Grid drawn', seen.size > 5 ? 'yes' : 'no', seen.size > 5); }
+function short(n) { return n.replace(/ \(.*/, ''); }
+function slideNow(v) { var s = D.querySelector('#tab-alike .alk-years input'); s.value = v; s.dispatchEvent(new w.Event('input')); }
+async function year(y) { N.alike.years([y]); var t = N.alike.state().turn; await till(function () { return N.alike.state().done === t; }); change.push(N.alike.state().linesMs); }
+/* fingers on the picture: the same events a phone sends */
+function finger(type, id, x, y) { var c = D.querySelector('[data-net]'), b = c.getBoundingClientRect(); c.dispatchEvent(new w.PointerEvent(type, { pointerId: id, pointerType: 'touch', clientX: b.left + x * b.width, clientY: b.top + y * b.height, bubbles: true, isPrimary: id === 11 })); }
+async function glide(ms, fn) { var t = performance.now(), q; do { if (halt) throw new Error('stopped'); await frame(); q = Math.min(1, (performance.now() - t) / ms); fn(q); } while (q < 1); }
+async function turn(ms) { var a = N.alike.state().angle, far = 0; finger('pointerdown', 11, .15, .5); await glide(ms, function (q) { var s = Math.sin(q * Math.PI); s *= s; finger('pointermove', 11, .15 + .36 * s + .11 * q * q * (3 - 2 * q), .5 + .1 * s * Math.cos(q * 5)); far = Math.max(far, Math.abs(N.alike.state().angle - a)); }); finger('pointerup', 11, .26, .5); return far > .5; }
+async function pinch(ms, far) { var top = 1; finger('pointerdown', 11, .45, .5); finger('pointerdown', 12, .55, .5); await glide(ms, function (q) { var d = Math.sin(q * Math.PI); d = .05 + (far || .3) * d * d; finger('pointermove', 11, .5 - d, .5); finger('pointermove', 12, .5 + d, .5); top = Math.max(top, N.alike.state().zoom); }); finger('pointerup', 11, .45, .5); finger('pointerup', 12, .55, .5); return top; }
+function condition(re) { var s = D.querySelector('[aria-label="Add a condition"]'), o = Array.from(s.options).find(function (x) { return re.test(x.text); }); if (!o) throw new Error('no condition ' + re); s.value = o.value; s.dispatchEvent(new w.Event('change')); }
+async function pickGroup(v) { condition(/^Group$/); var l = D.querySelectorAll('.rule1 select'), s = l[l.length - 1]; s.value = v; s.dispatchEvent(new w.Event('change')); }
+async function sweep(to, ms) { var s = Array.from(D.querySelectorAll('.rule1 input[type=range]')).pop(), a = 0, slow = 0, last = -1; await glide(ms, function (q) { var v = Math.round(a + (to - a) * q * q * (3 - 2 * q)); if (v === last) return; last = v; s.value = v; s.dispatchEvent(new w.Event('input')); slow = Math.max(slow, N.alike.state().filterMs); }); return slow; }
+async function clearRules() { var b; while ((b = D.querySelector('.rule1 > button'))) { b.click(); await sl(30); } }
+/* what this browser keeps for Netflow Map: read only, to prove that the run left it alone */
+function kept() { try { return JSON.stringify(Object.keys(localStorage).filter(function (k) { return k.indexOf('nfm-') === 0; }).sort().map(function (k) { return [k, localStorage.getItem(k)]; })); } catch (e) { return ''; } }
+async function run() {
+  $('go').hidden = true; $('stop').hidden = false; $('r').hidden = false; document.body.className = 'on'; var f = $('f'), was = kept(); $('stage').hidden = false; loading('Opening Netflow Map\u2026', true); var eye = setInterval(look, 100); T0 = performance.now(); clock = setInterval(tickle, 500); scrollTo(0, 0);
+  try {
+    tell(TOUR.first[0], TOUR.first[1]); step('opening Netflow Map.'); await Fence.clean(); var html = await Fence.open(f, '../play/'), v = /20\d\d\.\d\d\.\d\d\.\d{4}/.exec(html); await till(function () { return f.contentWindow.NFM && f.contentWindow.NFM.alike; }, 60000); w = f.contentWindow; N = w.NFM; D = f.contentDocument; watch = setInterval(function () { D.querySelectorAll('dialog[open]').forEach(function (d) { var h = d.querySelector('h1,h2,h3'); boxes.add(h ? h.textContent : 'a box without a title'); d.close(); }); }, 100);
+    var room = D.createElement('style'); room.textContent = 'body>header,.tabs,.alk-lens,.alk-left>.muted,.alk-top,.alk-side,.alk-foot,.alk-why{display:none!important}:root{--top:0px!important;--tabs:0px!important}.alk-net{border:0!important;top:0!important}'; D.head.append(room); D.getElementById('tab-alike').dataset.full = '1'; await sl(1500);   /* the picture gets the whole frame; the app's own bars come back for the fit check */
+    row('Netflow Map version', v ? v[0] : 'unknown'); row('Screen', innerWidth + ' x ' + innerHeight + ' at ' + devicePixelRatio); row('Browser', (/(Firefox|Chrome|Version)\/[\d.]+/.exec(navigator.userAgent) || ['other'])[0] + ', ' + (navigator.hardwareConcurrency || '?') + ' threads');
+    await TOUR.story();
+    row('Names that came or went', (calm[0] / calm[1]).toFixed(1) + ' a second'); loading('Adding up your results\u2026'); await sl(300); room.remove(); delete D.getElementById('tab-alike').dataset.full; await sl(300); var side = D.querySelector('.alk-side').getBoundingClientRect(), over = Array.from(D.querySelectorAll('.alk-panel button,.alk-panel select')).filter(function (e) { return e.getBoundingClientRect().right > side.right + 1; }).length, wide = D.documentElement.scrollWidth > D.documentElement.clientWidth + 1;
+    row('Buttons past the edge', String(over), !over); row('App wider than the screen', wide ? 'yes' : 'no', !wide); var g = N.state.graph.edges[0]; N.alike.pair(g.from, g.to); await sl(700); var why = !!D.querySelector('.alk-card h3'); row('Reasons shown for a pair', why ? 'yes' : 'no', why);
+    var slowest = pc(change, 1) / 1000; row('New lines after a year is picked', slowest.toFixed(3) + ' s', slowest < .1, 'wanted: under 0.1 s; the slowest, the middle one took ' + (pc(change, .5) / 1000).toFixed(3) + ' s'); row('Length of the run', Math.round((performance.now() - T0) / 1000) + ' s');
+  } catch (e) { if (!halt) row('Stopped early', e.message, false); }
+  clearInterval(clock); $('p').value = 100;
+  clearInterval(watch); if (N) row('Boxes that opened over the app', boxes.size ? Array.from(boxes).join(', ') : 'none', !boxes.size);
+  if (!halt) loading('Adding up your results\u2026'); clearInterval(eye); row('Screens that went empty', bare.length ? bare.join(', ') : 'none', !bare.length && looks > 10, looks + ' looks, from Start to these results');
+  f.src = 'about:blank'; await sl(300); await Fence.clean(); var same = kept() === was; row('Your saved maps left alone', same ? 'yes' : 'no', same);
+  $('stage').hidden = true; loaded(); document.body.className = ''; if (!halt) tell(TOUR.last[0], TOUR.last[1]); $('stop').hidden = true; $('copy').hidden = false; $('n').textContent = halt ? 'Stopped. The results so far are below.' : 'Finished. Tap Copy results and paste them in the chat.';
+  var verdict = bad.length ? bad.length + ' of ' + (good + bad.length) + ' checks failed: ' + bad.join(', ') + '.' : halt ? 'Stopped early. ' + good + ' checks passed so far.' : 'Everything passed: all ' + good + ' checks.';
+  $('v').textContent = verdict; $('v').className = bad.length ? 'bad' : halt ? '' : 'good'; $('v').hidden = false; out.unshift(TOUR.name + '. ' + verdict);
+  opened.forEach(function (o) { tile('to open ' + o[0], o[1].toFixed(2) + ' s'); }); if (fps.length) tile('while moving, slowest 5%', Math.min.apply(0, fps) + ' FPS'); if (change.length) tile('slowest change of year', (Math.max.apply(0, change) / 1000).toFixed(3) + ' s'); $('t').hidden = !$('t').children.length;
+  scrollTo(0, 0); document.body.dataset.done = 1;
+}
+$('go').onclick = run; $('stop').onclick = function () { halt = true; $('stop').disabled = true; };
+$('copy').onclick = async function () {
+  var t = out.join('\n'), ok = false; try { await navigator.clipboard.writeText(t); ok = true; } catch (e) { /* the older way below */ }
+  if (!ok) { var x = document.querySelector('textarea') || document.createElement('textarea'); x.value = t; x.readOnly = true; $('t').after(x); x.select(); try { ok = document.execCommand('copy'); } catch (e) { /* the text stays selected */ } if (ok) x.remove(); }
+  $('copy').textContent = ok ? 'Copied' : 'Select the text below and copy it'; if (ok) setTimeout(function () { $('copy').textContent = 'Copy results'; }, 2500);
+};
+if (/auto=quick/.test(location.search)) run();

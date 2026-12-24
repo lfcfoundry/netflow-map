@@ -36,7 +36,7 @@ var NFMDrawWorker = (function () {
     r.setScene(sc); r.draw({ k: st.view.k, tx: st.view.tx, ty: st.view.ty, invalidate: function () { /* still picture */ } });
     x.fillStyle = sc.theme.hex.bg; x.fillRect(0, 0, W, H);
     var cv = r.layers ? r.layers() : null; for (var i = 0; cv && i < cv.length; i++) x.drawImage(cv[i], 0, 0);
-    /* the key and the caption are drawn by the page afterwards: text drawn in a worker can differ a little from the page's (Firefox), the map itself does not */
+    /* the key and the caption are drawn by the page afterward: text drawn in a worker can differ a little from the page's (Firefox), the map itself does not */
     return x.getImageData(0, 0, W, H).data.buffer;
   }
   function handle(m, post) {
