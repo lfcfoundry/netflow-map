@@ -1651,6 +1651,14 @@ async function open() {
     say(r.ready && r.on === 'concepts,language,nouns,features,facts' && r.lines > 30 && r.fams === 5 && r.ink > 50, `the Alike tab joins alike items and sorts them into families: ${JSON.stringify(r)}`);
     say(/weight/i.test(r.only || '') && r.lines2 > 0 && /"features":0/.test(r.saved || ''), 'choosing one column joins by it alone and is kept with the view settings');
     say(/The same .*red.*Close numbers/.test(r.why || '') && r.grid === 5 && r.wide, 'a pair says what it has in common, and the grid shows the same families');
+    const v = await ev(async () => {   /* the Senate example: opens in the tab, colored by party, and is picked by year and by type */
+      const till = async (f) => { for (let i = 0; i < 400 && !f(); i++) await new Promise((ok) => setTimeout(ok, 25)); return !!f(); }, st = () => NFM.alike.state(), press = async (q, t) => { Array.from(document.querySelectorAll('.axes [data-q=' + q + '] button')).find((b) => b.textContent === t).click(); const n = st().turn; await till(() => st().done === n); };
+      NFM.showTab('data'); const s = document.getElementById('examples'); s.value = 'senate'; document.getElementById('b-example').click(); const o = { ready: await till(() => NFM.state.tab === 'alike' && st().ready && st().n === 69) }; if (!o.ready) return o;
+      await till(() => st().done === st().turn); o.key = document.querySelector('.alk-key').textContent; o.all = st().lines; o.on = st().head; await press('when', '2025'); await press('what', 'Nominees'); o.fact = (st().choice.fact || []).join(); o.head = st().head;
+      const side = document.querySelector('.alk-side').getBoundingClientRect(); o.fits = Array.from(document.querySelectorAll('.alk-panel select, .alk-panel button')).every((e) => e.getBoundingClientRect().right <= side.right + 1);
+      document.querySelector('.axes .play').click(); o.first = (st().choice.fact || []).join(); document.querySelector('.axes .play').click(); o.stop = document.querySelector('.axes .play').textContent; return o;
+    });
+    say(v.ready && v.key === 'RepublicanDemocratIndependent' && v.all > 60 && /^Comparing facts only/.test(v.on) && v.fact === 'Nominees 2025 (%)' && /nominees in 2025 only/.test(v.head) && v.fits && v.first === 'Nominees 2019 (%)' && v.stop === 'Play the years', 'the Senate example opens colored by party and is picked by year and by type of vote: ' + JSON.stringify(v));
     say(r.links && r.few, 'a map with no columns is compared by its links, and a very small one says why there is nothing to show');
   }
   blk('end');

@@ -8,6 +8,8 @@ Tested one browser at a time in Firefox 158.0, ungoogled-chromium 156.0.8078.79 
 
 ## December 24
 
+- Four new examples of real votes in Congress (2026.12.24.0124): how senators and House members voted on five types of votes, 2019 to 2026 and 2015 to 2018. Load one on the Data tab and it opens in the Alike tab.
+- Alike tab (2026.12.24.0124): when number columns are named by year, pick years and types with one tap, or press Play the years. New: Color by, with blue and red for American parties. Fixed: the Show menu could run past the edge of its panel.
 - New Alike tab (2026.12.24.0051): see which items in a map are alike, as a network or as a grid, and why. Choose what counts (concepts, language, nouns, features, facts, or single columns) and the picture changes in about 0.02 s. The file grows from 2.4 to 4.8 MB for the word lists; the app is ready as fast as before.
 - Fixed: the bundled packing library could read text back wrong for some patterned columns (like user-405-1) after unpacking another column in the same page (2026.12.24.0025). Our test: 44 of 240 cases wrong before, 0 after.
 

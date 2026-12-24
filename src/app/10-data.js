@@ -146,17 +146,21 @@ function bindIntake() {
     var t = e.clipboardData && e.clipboardData.getData('text'); if (t && t.trim()) { e.preventDefault(); ingest([{ name: 'Pasted data', text: t }], null, true); }
   });
   var exSel = $('examples');
-  NFMExamples.LIST.forEach(function (x) { exSel.appendChild(opt(x.id, x.title)); });
+  var EXAMPLES = NFMExamples.LIST.concat(VOTES); EXAMPLES.forEach(function (x) { exSel.appendChild(opt(x.id, x.title)); });
   $('b-example').addEventListener('click', function () {
-    var x = NFMExamples.LIST.filter(function (e) { return e.id === exSel.value; })[0];
+    var x = EXAMPLES.filter(function (e) { return e.id === exSel.value; })[0];
     busy('Loading the example…');
     nextFrame().then(function () {
-      var res = x.load(), base = S.graph, mode = importMode(), merged = mode === 'merge' && base.nodes.length;
+      var got = x.load(); if (got.then) got.then(use, function () { renderError('The example could not be opened.'); }); else use(got);
+    });
+    function use(res) {
+      var base = S.graph, mode = importMode(), merged = mode === 'merge' && base.nodes.length;
       S.imp = { files: null, opts: {}, base: mode === 'merge' ? base : null, mode: mode, res: res, name: res.graph.name };
       res.report.notes.push(x.blurb);
       SAFE.del('nfm-v:' + res.graph.name);
       setGraph(merged ? NFMImport.mergeGraphs(base, res.graph) : res.graph, true, merged); shareTextSoon();
-    });
+      if (x.after && !merged) x.after();
+    }
   });
   $('b-undo').addEventListener('click', undo);
 }
