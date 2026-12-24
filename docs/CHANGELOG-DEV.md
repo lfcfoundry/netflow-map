@@ -4,6 +4,17 @@ Copyright (c) 2026 LFC Foundry. MIT License.
 
 What changed in each build, newest first, for developers, in three depths: Quick (what changed and whether saved files, saved layouts or settings are affected), Details (where it lives, numbers with the browser named) and Deep (design reasons, tests, what was tried). People who use the app read CHANGELOG.md. Builds are stamped `year.month.day.HHMM` (US Eastern). Builds before 2026.10.26 are backfilled from the build log; their Details give the browsers each build was tested in, and docs/BENCHMARKS.md holds the measurements.
 
+## 2026.12.24.0124 · Votes in Congress, years and types, Color by
+
+### Quick
+Four built-in examples open in the Alike tab. Fact columns named `<what> <year>` get two button rows (when, what) and Play the years. `S.V.alike` gains `dye` (color by). Saved maps are not affected.
+
+### Details
+`src/examples/*.json` made by `tools/congress-votes/make.py`. 2019 to 2026 from Voteview.com (votes through 2026.12.21): 3,359 Senate and 3,746 counted House votes, 69 senators and 230 House members present in all eight years; the yes and no counts of all 7,285 roll calls match Voteview's own totals. 2015 to 2018 from github.com/unitedstates/congress-votes-servo (the Senate's and the House Clerk's own XML files, public domain): 1,101 Senate and 2,363 House votes, members present in all four years, share of yes votes per type and year; the feature column lists nominees and bills on which a member left the party majority (at most 25% of the party did). Packed as `#nfm-votes-src` (about 190 KB), unpacked on use. Checked in Node: the similarity of a pair follows the share of votes the two cast the same way (2019 to 2026: rank correlation 0.93 Senate, 0.89 House, joined pairs agree on 95% and 96% of votes, all pairs on 57% and 64%; 2015 to 2018: rank correlation 0.87 Senate, 0.84 House, joined pairs agree on 93% and 96% of votes, all pairs on 64% and 62%). Example `load()` may return a promise and an example may have `after()`. `.rng` grids get a zero minimum so long option names cannot widen the panel. `docs/testers/alike.html`: a tester that runs the live page by itself.
+
+### Deep
+Raw yes shares move with who is in power, so a member can look changed when only the agenda changed; comparisons are by rank among members within each column, which removes that shift.
+
 ## 2026.12.24.0051 · The Alike tab
 
 ### Quick

@@ -44,12 +44,13 @@ const gifSrc = jsMin(['src/gif.js', 'src/gifx.js', 'src/gifgl.js', 'src/gif-work
 const alikeSrc = deflateRawSync(Buffer.from(jsMin(['vendor/lfc-similar.js', 'src/alike.js', 'src/alike-worker.js'].map((p) => rd(p)).join('\n'), 'alike'), 'utf8'), { level: 9 }).toString('base64');
 const wordTab = readFileSync(join(root, 'vendor/word-lists/tables.json')), wordLen = Buffer.alloc(4); wordLen.writeUInt32LE(wordTab.length);
 const wordSrc = deflateRawSync(Buffer.concat([wordLen, wordTab, readFileSync(join(root, 'vendor/word-lists/vec.bin'))]), { level: 9 }).toString('base64');
+const voteSrc = deflateRawSync(Buffer.from(JSON.stringify(['senate-votes-2019-2026', 'house-votes-2019-2026', 'senate-votes-2015-2018', 'house-votes-2015-2018'].map((k) => JSON.parse(rd('src/examples/' + k + '.json'))))), { level: 9 }).toString('base64');
 const wordLic = ['wordnet', 'potion-base-8M'].map((k) => rd('vendor/word-lists/LICENSE-' + k + '.txt').trim()).join('\n\n'); bad('word list licenses', wordLic);
 const css = cssMin(rd('src/app.css')); bad('app.css', css);
 let html = rd('src/index.template.html');
 const fill = (k, v) => { html = html.split(k).join(v); };
 // order matters: the big pieces go in last so their text is never searched for placeholders
-html = html.replace('@@CSS@@', () => css).replace('@@GIFSRC@@', () => gifSrc).replace('@@DRAWSRC@@', () => drawSrc).replace('@@LFCSRC@@', () => lfcSrc).replace('@@ZIPSRC@@', () => zipSrc).replace('@@ALIKESRC@@', () => alikeSrc).replace('@@WORDSRC@@', () => wordSrc).replace('@@WORDSLICENSE@@', () => wordLic).replace('@@ENGINE@@', () => engine).replace('@@SCRIPTS@@', () => scripts);
+html = html.replace('@@CSS@@', () => css).replace('@@GIFSRC@@', () => gifSrc).replace('@@DRAWSRC@@', () => drawSrc).replace('@@LFCSRC@@', () => lfcSrc).replace('@@ZIPSRC@@', () => zipSrc).replace('@@ALIKESRC@@', () => alikeSrc).replace('@@VOTESRC@@', () => voteSrc).replace('@@WORDSRC@@', () => wordSrc).replace('@@WORDSLICENSE@@', () => wordLic).replace('@@ENGINE@@', () => engine).replace('@@SCRIPTS@@', () => scripts);
 fill('@@VERSION@@', version);
 /* Latin-1 only: one character above U+00FF anywhere in the page (an arrow, a dash, an emoji) makes browsers keep the whole page's text, and
    every script in it, at 2 bytes a character. esbuild writes such characters as escapes (charset: 'ascii'), which mean exactly the same

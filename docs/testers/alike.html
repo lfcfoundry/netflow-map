@@ -1,0 +1,41 @@
+<!doctype html>
+<!-- Copyright (c) 2026 LFC Foundry. MIT License. Runs the live Netflow Map's Alike tab by itself after one tap and ends with a Copy results button. Nothing is sent anywhere. -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Alike tab tester</title>
+<style>:root{color-scheme:light dark;--b:#fff;--f:#1b2230;--m:#667085;--l:#d9dce3;--a:#2563d6}@media(prefers-color-scheme:dark){:root{--b:#14171f;--f:#e8ebf2;--m:#9aa4b5;--l:#2c3340;--a:#7fabff}}
+*{box-sizing:border-box}body{margin:0;font:16px/1.45 system-ui,sans-serif;background:var(--b);color:var(--f)}header{position:sticky;top:0;z-index:2;background:var(--b);padding:12px;border-bottom:1px solid var(--l);display:grid;gap:8px}h1{font-size:20px;margin:0}button{font:600 17px system-ui;min-height:50px;border:0;border-radius:12px;background:var(--a);color:var(--b);width:100%}button:disabled{opacity:.5}progress{width:100%;height:10px;accent-color:var(--a)}#n{color:var(--m)}iframe{width:100%;height:62vh;border:0;border-bottom:1px solid var(--l);display:block}ul{list-style:none;margin:0;padding:4px 12px 24px}li{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--l)}li b{white-space:nowrap}textarea{width:100%;height:120px}</style></head><body>
+<header><small>LFC Foundry tester</small><h1>Alike tab tester</h1><small>Opens Netflow Map below and runs it. Measure only; nothing is sent anywhere.</small><button id="go">Start (about 40 seconds)</button><progress id="p" max="10" value="0"></progress><div id="n">10 steps left. It runs by itself; no need to touch anything.</div></header>
+<iframe id="f" title="Netflow Map" hidden></iframe><ul id="r"></ul>
+<script>
+'use strict';
+var $ = function (i) { return document.getElementById(i); }, out = [], done = 0, sl = function (m) { return new Promise(function (r) { setTimeout(r, m); }); }, N, D;
+function row(k, v) { out.push(k + ': ' + v); var li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('b'); a.textContent = k; b.textContent = v; li.append(a, b); $('r').prepend(li); }
+function step(t) { done++; $('p').value = done; $('n').textContent = done >= 10 ? 'Done.' : (10 - done) + ' steps left. ' + t; }
+async function till(f, ms) { var t = performance.now(); while (performance.now() - t < (ms || 30000)) { try { if (f()) return true; } catch (e) { /* not there yet */ } await sl(20); } throw new Error('waited too long'); }
+function pc(a, p) { a = a.slice().sort(function (x, y) { return x - y; }); return a.length ? a[Math.floor((a.length - 1) * p)] : 0; }
+function btn(sel, t) { return Array.from(D.querySelectorAll(sel)).find(function (b) { return b.textContent === t; }); }
+async function example(id, n) { var w = $('f').contentWindow; N.showTab('data'); D.getElementById('examples').value = id; var t = performance.now(); D.getElementById('b-example').click(); await till(function () { var s = N.alike.state(); return N.state.tab === 'alike' && s.ready && s.n === n; }); row(n + ' members, tap to picture', ((performance.now() - t) / 1000).toFixed(2) + ' s'); await sl(1500); return w; }
+async function move(w, label, list) {
+  var fr = [], lines = [], on = true, last = 0; (function f(t) { if (last && N.alike.state().moving) fr.push(t - last); last = t; if (on) w.requestAnimationFrame(f); })(0);
+  for (var i = 0; i < list.length; i++) { btn(list[i][0], list[i][1]).click(); await sl(1700); lines.push(N.alike.state().linesMs); } on = false;
+  row(label + ', new lines after a choice', 'middle ' + (pc(lines, .5) / 1000).toFixed(3) + ' s, slowest ' + (pc(lines, 1) / 1000).toFixed(3) + ' s');
+  row(label + ', smoothness while moving', Math.round(1000 / pc(fr, .5)) + ' FPS, slowest 5% ' + Math.round(1000 / pc(fr, .95)) + ' FPS');
+}
+$('go').onclick = async function () {
+  var g = $('go'); if (g.dataset.copy) { try { await navigator.clipboard.writeText(out.join('\n')); g.textContent = 'Copied'; } catch (e) { var t = document.createElement('textarea'); t.value = out.join('\n'); $('r').before(t); t.select(); g.textContent = 'Select the text and copy it'; } return; }
+  g.disabled = true; g.textContent = 'Running...'; var f = $('f'); f.hidden = false;
+  try {
+    var html = await (await fetch('../play/?' + Date.now(), { cache: 'no-store' })).text(), v = /20\d\d\.\d\d\.\d\d\.\d{4}/.exec(html); f.src = '../play/'; await till(function () { return f.contentWindow.NFM && f.contentWindow.NFM.alike; }, 60000); N = f.contentWindow.NFM; D = f.contentDocument; await sl(1500);
+    row('Netflow Map version', v ? v[0] : 'unknown'); row('Screen', innerWidth + ' x ' + innerHeight + ' at ' + devicePixelRatio + ', ' + (navigator.hardwareConcurrency || '?') + ' threads'); row('Browser', (/(Firefox|Chrome|Version)\/[\d.]+/.exec(navigator.userAgent) || ['other'])[0]); step('Opening the Senate example.');
+    var when = '.axes [data-q=when] button', what = '.axes [data-q=what] button', w = await example('senate', 69); step('Stepping through the years.');
+    await move(w, 'Senate', [[when, '2019'], [when, 'All years'], [when, '2026'], [when, 'All years']]); step('Trying vote types.');
+    await move(w, 'Vote types', [[what, 'Nominees'], [what, 'All types'], [what, 'Passage'], [what, 'All types']]); step('Opening the grid.');
+    btn('.alk-tabs button', 'Grid').click(); await sl(900); row('Grid drawn', D.querySelector('[data-grid]').width > 50 ? 'yes' : 'NO'); btn('.alk-tabs button', 'Network').click(); step('Opening the House example.');
+    w = await example('house15', 363); step('Stepping through the years.');
+    await move(w, 'House', [[when, '2015'], [when, 'All years'], [when, '2018'], [when, 'All years']]); step('Checking that everything fits.');
+    var side = D.querySelector('.alk-side').getBoundingClientRect(), bad = Array.from(D.querySelectorAll('.alk-panel button,.alk-panel select')).filter(function (e) { return e.getBoundingClientRect().right > side.right + 1; }).length; row('Controls past the edge', String(bad)); row('Page wider than the screen', D.documentElement.scrollWidth > D.documentElement.clientWidth + 1 ? 'YES' : 'no'); step('Reading one pair.');
+    N.alike.pair(N.state.graph.nodes[0].label, N.state.graph.nodes[1].label); await sl(700); row('Reasons shown for a pair', D.querySelector('.alk-card h3') ? 'yes' : 'NO'); step('Finishing.');
+  } catch (e) { row('Stopped', e.message); }
+  done = 9; step(''); g.disabled = false; g.dataset.copy = 1; g.textContent = 'Copy results';
+};
+if (/auto=quick/.test(location.search)) $("go").click();
+</script></body></html>
