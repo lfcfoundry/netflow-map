@@ -4,6 +4,17 @@ Copyright (c) 2026 LFC Foundry. MIT License.
 
 What changed in each build, newest first, for developers, in three depths: Quick (what changed and whether saved files, saved layouts or settings are affected), Details (where it lives, numbers with the browser named) and Deep (design reasons, tests, what was tried). People who use the app read CHANGELOG.md. Builds are stamped `year.month.day.HHMM` (US Eastern). Builds before 2026.10.26 are backfilled from the build log; their Details give the browsers each build was tested in, and docs/BENCHMARKS.md holds the measurements.
 
+## Tester pages, 2026.12.24 (no new app build)
+
+### Quick
+`docs/testers/` pages open the app through `fence.js`, with private storage. No change to the app.
+
+### Details
+All pages at one web address share localStorage and IndexedDB. `alike.html`, `draw-tester.html` and `stack-force-helpers/` framed the app directly, so it saved the tester's maps over the person's own; the Layout run of the last two also called `localStorage.clear()` and deleted every database. `Fence.open(frame, page, seed)` starts the app from a copy of its page with a first script that puts localStorage in memory and gives databases and locks the prefix `lfc-tester:`; if that fails, the app is not started. `Fence.clean()` deletes only databases with that prefix. `test/testers.test.js` refuses tester pages that go around it. `alike.html` has a new layout: verdict, four tiles, checks in order, Stop.
+
+### Deep
+A sandboxed frame without `allow-same-origin` would also protect the storage, but the tester could not then press the app's buttons or read its timings.
+
 ## 2026.12.24.0132 · A headline for the whole picture
 
 ### Quick

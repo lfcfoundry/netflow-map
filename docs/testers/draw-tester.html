@@ -128,6 +128,7 @@ pre{white-space:pre-wrap;word-break:break-word;font:12.5px/1.45 var(--mono);padd
 <details id="rawd"><summary>Results as text</summary><pre id="out"></pre></details>
 </div></main>
 <iframe id="frame" title="app" aria-hidden="true"></iframe>
+<script src="fence.js"></script>
 <script>
 var report=[],out=document.getElementById('out'),st=document.getElementById('st'),sub=document.getElementById('sub'),pb=document.getElementById('pb');
 function $(id){return document.getElementById(id);}
@@ -144,8 +145,7 @@ $('facts').textContent=FACT.cores+' cores | memory '+FACT.mem+' | graphics '+FAC
 /* one run: a fresh frame, one drawing choice, one made-up network; times in ms */
 async function once(method,N,seed){
  var f=$('frame');f.src='about:blank';await sleep(30);
- try{localStorage.setItem('nfm-prefs',JSON.stringify({theme:'light',method:method}));}catch(e){}
- await new Promise(function(ok,bad){f.onload=ok;f.onerror=bad;f.src=APP+'?run='+seed;});
+ await Fence.open(f,APP,{'nfm-prefs':JSON.stringify({theme:'light',method:method})});
  var w=f.contentWindow,t=Date.now();
  while(!(w.NFM&&w.NFM.setGraph&&w.NFMExamples)&&Date.now()-t<30000)await sleep(50);
  if(!(w.NFM&&w.NFMExamples))throw new Error('the app did not start');
@@ -202,7 +202,7 @@ async function run(plan,label,nominal){
   if(!stopped)LfcDevice.done();
   pb.style.width=(stopped?done/total*100:100)+'%';
  }catch(e){report.push('ERROR '+(e&&e.message||e));st.textContent='';show();$('rawd').open=true;}
- $('frame').src='about:blank';
+ $('frame').src='about:blank';await Fence.clean();
  st.textContent=stopped?'Stopped. Results so far are below.':'Done. Tap Copy results and paste them in the chat.';sub.textContent='';
  ['quick','full','layout'].forEach(function(i){$(i).disabled=false;});$('stop').disabled=true;$('copy').disabled=!RES.length;show();
 }
@@ -212,16 +212,12 @@ async function csvBytes(){
  var r=await fetch(CSVGZ);if(!r.ok)throw new Error('could not load the map file');
  if(typeof DecompressionStream==='undefined')throw new Error('this browser cannot unpack the map file');
  CSVBYTES=new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());return CSVBYTES;}
-async function clearSaved(){
- try{if(indexedDB.databases){var l=await indexedDB.databases();await Promise.all(l.map(function(d){return new Promise(function(ok){var q=indexedDB.deleteDatabase(d.name);q.onsuccess=q.onerror=q.onblocked=function(){ok();};setTimeout(ok,3000);});}));}}catch(e){}
- try{localStorage.clear();}catch(e){}}
 function mapDone(w,S,force){return S.sceneOk&&!w.NFM.pending()&&!S.mapBusy&&S.L&&S.L.view==='network'&&S.L.nodes.length>100&&!S.L.rough&&(!force||S.L.arrange==='force');}
 /* one layout run: fresh frame, saved layouts from earlier runs cleared first, one build, the real map from a file; ms to the finished picture, then ms to switch to Force */
 async function onceLayout(page,seed){
  var f=$('frame');f.src='about:blank';await sleep(30);
- await clearSaved();
- try{localStorage.setItem('nfm-prefs',JSON.stringify({theme:'light'}));}catch(e){}
- await new Promise(function(ok,bad){f.onload=ok;f.onerror=bad;f.src=page+'?run='+seed;});
+ await Fence.clean();
+ await Fence.open(f,page,{'nfm-prefs':JSON.stringify({theme:'light'})});
  var w=f.contentWindow,t=Date.now();
  while(!(w.NFM&&w.NFM.setGraph&&w.NFM.state)&&Date.now()-t<30000)await sleep(50);
  if(!(w.NFM&&w.NFM.state))throw new Error('the app did not start');
@@ -269,7 +265,7 @@ async function runLayout(){
   if(!stopped)LfcDevice.done();
   pb.style.width=(stopped?done/pairs*100:100)+'%';
  }catch(e){report.push('ERROR '+(e&&e.message||e));st.textContent='';show();$('rawd').open=true;}
- $('frame').src='about:blank';
+ $('frame').src='about:blank';await Fence.clean();
  st.textContent=stopped?'Stopped. Results so far are below.':'Done. Tap Copy results and paste them in the chat.';sub.textContent='';
  ['quick','full','layout'].forEach(function(i){$(i).disabled=false;});$('stop').disabled=true;$('copy').disabled=!report.length;show();
 }

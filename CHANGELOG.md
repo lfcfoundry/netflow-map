@@ -8,6 +8,7 @@ Tested one browser at a time in Firefox 158.0, ungoogled-chromium 156.0.8078.79 
 
 ## December 24
 
+- Fixed: our three online tester pages could replace the map saved in your browser, and the Layout run in two of them deleted what other LFC Foundry apps had saved there. Testers now use their own separate storage. The app itself has not changed.
 - Alike tab (2026.12.24.0132): the headline now names the biggest thing the picture shows, such as two parties with no line between them or two senators who stand apart. Numbers that are votes are called votes.
 - Four new examples of real votes in Congress (2026.12.24.0124): how senators and House members voted on five types of votes, 2019 to 2026 and 2015 to 2018. Load one on the Data tab and it opens in the Alike tab.
 - Alike tab (2026.12.24.0124): when number columns are named by year, pick years and types with one tap, or press Play the years. New: Color by, with blue and red for American parties. Fixed: the Show menu could run past the edge of its panel.
