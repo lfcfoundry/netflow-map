@@ -6,6 +6,10 @@ What changed in Netflow Map, in plain words, newest first. Developer notes, in t
 
 Tested one browser at a time in Firefox 158.0, ungoogled-chromium 156.0.8078.79 and WebKitGTK 2.54.5 (the December 17 build; earlier builds used Firefox 158.0, ungoogled-chromium 155 and WebKitGTK 2.52.6). Not tested for any build: Safari itself, any iPhone, Chrome on a phone.
 
+## December 24
+
+- Fixed: the bundled packing library could read text back wrong for some patterned columns (like user-405-1) after unpacking another column in the same page (2026.12.24.0025). Our test: 44 of 240 cases wrong before, 0 after.
+
 ## December 23
 
 - A table with from, to and amount columns now draws its Sankey band widths from the amounts, from every start (2026.12.23.1642). Before, the bands came out equal. Reload and saved map files keep this.
