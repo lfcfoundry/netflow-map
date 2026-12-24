@@ -68,6 +68,11 @@ t('2b. CRLF, LF and CR can be mixed; quoted fields keep their line breaks', func
   assert.deepStrictEqual(I.parseDelimited('"x\r\ny",1\r\nz,2', ','), [['x\r\ny', '1'], ['z', '2']]);
   assert.deepStrictEqual(I.parseDelimited('a,"b"\rc,d\r', ','), [['a', 'b'], ['c', 'd']]);
 });
+t('2d. a name that looks like a formula comes back from our own CSV as it was', function () {
+  var src = require('fs').readFileSync(require('path').join(__dirname, '..', 'src/app/00-core.js'), 'utf8'), csvCell = new Function(/var csvCell = .*;/.exec(src)[0] + 'return csvCell;')();
+  var names = ['=SUM(A1)', "'=x", "''=x", '-5', '+a', '@me', "it's", "'quoted'", '=a,"b"', "'-5", '\tx', "'", '', '-', 'plain'];
+  names.forEach(function (n) { assert.ok(!/^"?[=+@\t]/.test(csvCell(n)), n); assert.deepStrictEqual(I.parseDelimited('h,k\n' + csvCell(n) + ',1', ','), [['h', 'k'], [n, '1']], n); });
+});
 t('2c. a big CR-only file reads fast (no repeated searching)', function () {
   var s = 'a,b\r', parts = []; for (var i = 0; i < 100000; i++) parts.push('n' + i + ',n' + (i + 1)); var text = s + parts.join('\r');
   var t0 = Date.now(), rows = I.parseDelimited(text, ','); var ms = Date.now() - t0;

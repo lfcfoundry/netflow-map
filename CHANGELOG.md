@@ -8,6 +8,8 @@ Tested one browser at a time in Firefox 158.0, ungoogled-chromium 156.0.8078.79 
 
 ## December 24
 
+- Fixed (2026.12.24.1107): a name that starts with =, + or @ came back with an extra apostrophe after saving links or items as CSV and opening that file again.
+- Our Senate tour never shows an empty picture now: each scene stays up until the next one is drawn, then fades into it.
 - New in the Alike tab (2026.12.24.1047): Line up places every item along a line by a number, so the shape of the whole group shows at once. When the numbers come year by year, press Play and the dots slide from year to year, or press All years to see every year in one picture you can turn in 3D. Tap a dot to follow it.
 - Names on the Alike pictures are calm now (2026.12.24.1047): they write themselves in letter by letter, stay beside their dot and fold away the same way. In our test of eleven years playing on a phone-size screen, names popped in or out about 60 times a second before, and none did after.
 - Alike tab (2026.12.24.1047): dots and lines glide and fade instead of jumping, and items that a condition leaves out stay as faint dots, so the picture is never empty.

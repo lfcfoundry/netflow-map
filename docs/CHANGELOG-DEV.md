@@ -4,6 +4,18 @@ Copyright (c) 2026 LFC Foundry. MIT License.
 
 What changed in each build, newest first, for developers, in three depths: Quick (what changed and whether saved files, saved layouts or settings are affected), Details (where it lives, numbers with the browser named) and Deep (design reasons, tests, what was tried). People who use the app read CHANGELOG.md. Builds are stamped `year.month.day.HHMM` (US Eastern). Builds before 2026.10.26 are backfilled from the build log; their Details give the browsers each build was tested in, and docs/BENCHMARKS.md holds the measurements.
 
+## 2026.12.24.1107 · CSV names come back as they were; no empty moment in the tour
+
+### Quick
+No format change. The CSV export still guards cells that a spreadsheet could run as a formula.
+
+### Details
+`src/importers.js`: `parseDelimited()` takes off the one apostrophe that a formula guard puts before `=`, `+`, `-`, `@`, a tab or a line break. `src/app/00-core.js`: `csvCell()` adds one more to a cell that already starts with an apostrophe and one of those, so both kinds come back exactly (15 names in `test/import-fixes.test.js`). A file from elsewhere with `'=x` is read as `=x`.
+`docs/testers/alike.html`: `cut()` keeps a still of the old scene up until the new one is drawn and fades it away over 0.8 s; 102 dots fill the picture while the app opens. The empty-screen check now runs from Start to the results, not only inside the measured scenes.
+
+### Deep
+The older check looked only while a scene was being measured, so it passed with five empty stretches of 0.6 to 1.8 s between scenes. A look now counts the points that differ from the picture's most common color, and it looks at whatever is on top: the still or the app.
+
 ## 2026.12.24.1047 · Line up, calm names, a tour with one pattern
 
 ### Quick
