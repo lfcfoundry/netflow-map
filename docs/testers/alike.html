@@ -20,7 +20,7 @@ ul{list-style:none;margin:14px 0 0;padding:0 12px;background:var(--card);border:
 <script src="fence.js"></script>
 <script>
 'use strict';
-var $ = function (i) { return document.getElementById(i); }, out = [], done = 0, halt = false, bad = [], good = 0, N, D, sl = function (m) { return new Promise(function (r) { setTimeout(r, m); }); };
+var $ = function (i) { return document.getElementById(i); }, out = [], done = 0, halt = false, bad = [], good = 0, boxes = new Set(), N, D, sl = function (m) { return new Promise(function (r) { setTimeout(r, m); }); };
 /* one line of the results: ok is true, false, or left out for a plain fact */
 function row(k, v, ok, note) {
   out.push((ok === undefined ? '' : ok ? 'passed  ' : 'FAILED  ') + k + ': ' + v + (note ? ' (' + note + ')' : '')); if (ok === true) good++; if (ok === false) bad.push(k);
@@ -32,7 +32,7 @@ async function till(f, ms) { var t = performance.now(); while (performance.now()
 function pc(a, p) { a = a.slice().sort(function (x, y) { return x - y; }); return a.length ? a[Math.floor((a.length - 1) * p)] : NaN; }
 function btn(sel, t) { var b = Array.from(D.querySelectorAll(sel)).find(function (x) { return x.textContent === t; }); if (!b) throw new Error('no button called ' + t); return b; }
 async function example(id, n) { N.showTab('data'); D.getElementById('examples').value = id; var t = performance.now(); D.getElementById('b-example').click(); await till(function () { var s = N.alike.state(); return N.state.tab === 'alike' && s.ready && s.n === n; }); t = (performance.now() - t) / 1000; row(n + ' members, tap to picture', t.toFixed(2) + ' s', t < 2, 'wanted: under 2 s'); await sl(1500); return t; }
-var fps = [], change = [];
+var fps = [], change = [], watch = 0;
 async function move(label, list) {
   var fr = [], lines = [], on = true, last = 0, w = $('f').contentWindow; (function f(t) { if (last && N.alike.state().moving) fr.push(t - last); last = t; if (on) w.requestAnimationFrame(f); })(0);
   try { for (var i = 0; i < list.length; i++) { if (halt) throw new Error('stopped'); btn(list[i][0], list[i][1]).click(); await sl(1700); lines.push(N.alike.state().linesMs); } } finally { on = false; }
@@ -44,7 +44,7 @@ function kept() { try { return JSON.stringify(Object.keys(localStorage).filter(f
 async function run() {
   $('go').hidden = true; $('stop').hidden = false; $('r').hidden = false; var f = $('f'), was = kept(), t1, t2; f.hidden = false;
   try {
-    step('opening Netflow Map.'); await Fence.clean(); var html = await Fence.open(f, '../play/'), v = /20\d\d\.\d\d\.\d\d\.\d{4}/.exec(html); await till(function () { return f.contentWindow.NFM && f.contentWindow.NFM.alike; }, 60000); N = f.contentWindow.NFM; D = f.contentDocument; await sl(1500);
+    step('opening Netflow Map.'); await Fence.clean(); var html = await Fence.open(f, '../play/'), v = /20\d\d\.\d\d\.\d\d\.\d{4}/.exec(html); await till(function () { return f.contentWindow.NFM && f.contentWindow.NFM.alike; }, 60000); N = f.contentWindow.NFM; D = f.contentDocument; watch = setInterval(function () { D.querySelectorAll('dialog[open]').forEach(function (d) { var h = d.querySelector('h1,h2,h3'); boxes.add(h ? h.textContent : 'a box without a title'); d.close(); }); }, 100); await sl(2500);
     row('Netflow Map version', v ? v[0] : 'unknown'); row('Screen', innerWidth + ' x ' + innerHeight + ' at ' + devicePixelRatio); row('Browser', (/(Firefox|Chrome|Version)\/[\d.]+/.exec(navigator.userAgent) || ['other'])[0] + ', ' + (navigator.hardwareConcurrency || '?') + ' threads');
     var when = '.axes [data-q=when] button', what = '.axes [data-q=what] button';
     step('opening the Senate example.'); t1 = await example('senate', 69);
@@ -58,6 +58,7 @@ async function run() {
     step('reading why two members are alike.'); var g = N.state.graph.edges[0]; N.alike.pair(g.from, g.to); await sl(900); var why = !!D.querySelector('.alk-card h3'); row('Reasons shown for a pair', why ? 'yes' : 'no', why);
     $('p').value = 9;
   } catch (e) { if (!halt) row('Stopped early', e.message, false); }
+  clearInterval(watch); if (N) row('Boxes that opened over the app', boxes.size ? Array.from(boxes).join(', ') : 'none', !boxes.size);
   f.src = 'about:blank'; f.hidden = true; await sl(300); await Fence.clean(); var same = kept() === was; row('Your saved maps left alone', same ? 'yes' : 'no', same);
   $('stop').hidden = true; $('copy').hidden = false; $('n').textContent = halt ? 'Stopped. The results so far are below.' : 'Finished. Tap Copy results and paste them in the chat.';
   var verdict = bad.length ? bad.length + ' of ' + (good + bad.length) + ' checks failed: ' + bad.join(', ') + '.' : halt ? 'Stopped early. ' + good + ' checks passed so far.' : 'Everything passed: all ' + good + ' checks.';
