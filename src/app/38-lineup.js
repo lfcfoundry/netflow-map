@@ -82,11 +82,15 @@ function LineUp(o) {
     /* the averages: a flag under the dots for one year, a thick line through all of them */
     var small = phone ? 12 : 13.5; c.textBaseline = 'middle'; c.lineJoin = 'round';
     var text = function (str, x, y, al, ink, font, align) { if (al < .02) return; c.globalAlpha = al; c.font = font; c.textAlign = align || 'center'; c.lineWidth = 4; c.strokeStyle = co.bg; c.strokeText(str, x, y); c.fillStyle = ink; c.fillText(str, x, y); };
+    var flags = [];
     av.forEach(function (A, z) {
       var gr = A.g, ink = o.hue(gr[1]), m0 = A.mean[a], m1 = A.mean[b], here = mix(A.ma[a], A.ma[b], f);
       if (g > .02) { c.strokeStyle = ink; c.lineWidth = 3.5; c.lineCap = 'round'; var q0 = null; for (l = 0; l < L; l++) { if (A.mean[l] === null) { q0 = null; continue; } var q = view3(A.mean[l], l, 0, w, h); if (q0) { c.globalAlpha = .95 * g * Math.min(A.ma[l], A.ma[l - 1]); if (c.globalAlpha > .01) { c.beginPath(); c.moveTo(sx(q0[0]), sy(q0[1])); c.lineTo(sx(q[0]), sy(q[1])); c.stroke(); } } q0 = q; } c.lineCap = 'butt'; }
-      if (m0 === null && m1 === null || one < .02 || z > 1) return; var seen, m = m0 === null ? m1 : m1 === null ? m0 : mix(m0, m1, f), x = sx(px(m)), y = sy(G.floor), str = gr[2] + ' ' + D.say(D.lo + m * (D.hi - D.lo)); seen = one * here; c.globalAlpha = seen; c.fillStyle = ink; c.beginPath(); c.moveTo(x, y + 3); c.lineTo(x - 6, y + 12); c.lineTo(x + 6, y + 12); c.fill(); c.font = '700 ' + small + FACE; var tw = c.measureText(str).width / 2; text(str, clamp(x, tw + 4, w - tw - 4), y + 21, seen, ink, '700 ' + small + FACE);
+      if (m0 === null && m1 === null || one < .02 || z > 1) return; var seen, m = m0 === null ? m1 : m1 === null ? m0 : mix(m0, m1, f), x = sx(px(m)), y = sy(G.floor), str = gr[2] + ' ' + D.say(D.lo + m * (D.hi - D.lo)); seen = one * here; c.globalAlpha = seen; c.fillStyle = ink; c.beginPath(); c.moveTo(x, y + 3); c.lineTo(x - 6, y + 12); c.lineTo(x + 6, y + 12); c.fill(); c.font = '700 ' + small + FACE; flags.push({ x: x, w: c.measureText(str).width / 2, str: str, seen: seen, ink: ink });
     });
+    /* two averages close together: their words move apart instead of covering each other */
+    flags.sort(function (p, q) { return p.x - q.x; }).forEach(function (p) { p.at = clamp(p.x, p.w + 4, w - p.w - 4); }); if (flags.length > 1) { var p0 = flags[0], p1 = flags[1], lap = p0.at + p0.w + 12 - (p1.at - p1.w); if (lap > 0) { p0.at -= lap / 2; p1.at += lap / 2; var off = Math.max(0, p0.w + 4 - p0.at) - Math.max(0, p1.at - (w - p1.w - 4)); p0.at += off; p1.at += off; } }
+    flags.forEach(function (p) { text(p.str, p.at, sy(G.floor) + 21, p.seen, p.ink, '700 ' + small + FACE); });
     tick.forEach(function (v) { var u = (v - D.lo) / (D.hi - D.lo); text(D.say(v), clamp(sx(px(u)), 14, w - 14), h - (phone ? 27 : 28), one, co.muted, (small - 1) + FACE); });
     text(D.title, w / 2, h - 10, 1, co.muted, (small - 1) + FACE);
     /* the year, and how many are in the middle */
@@ -107,7 +111,7 @@ function LineUp(o) {
   function sentence() {
     if (!G || !D) return ''; var g = o.groups(), n = D.layers.length, l = Math.round(goT === null ? t : goT), both = g.length > 1 ? g[0][2] + ' and ' + g[1][2] : '';
     if (g.length > 1 && D.percent && gap(l) !== null) { if (wantAll && gap(0) !== null) return both + ' moved from ' + gap(0) + ' to ' + gap(n - 1) + ' points apart.'; return (D.layers[l].name ? 'In ' + D.layers[l].name + ', ' : '') + both + ' were ' + gap(l) + ' points apart on average.'; }
-    return 'Every ' + o.word + ' lined up by ' + D.title + '.';
+    return 'Every ' + o.word + ' lined up by ' + o.low(D.title) + '.';
   }
   return { data: data, redo: redo, paint: paint, sentence: sentence, names: names,
     hit: function (x, y) { var best = 324, k = -1; marks.forEach(function (m) { var d = (m[0] - x) * (m[0] - x) + (m[1] - y) * (m[1] - y); if (m[3] > .3 && d < best) { best = d; k = m[4]; } }); return k; },

@@ -15,15 +15,15 @@ function saveTune(t) { LS.set(TUNE_KEY, JSON.stringify(t)); LS.del(TUNE_ASK); ap
 function tuneMakeGraph(n) { return NFMExamples.bigNetwork(n, Math.max(6, Math.round(n / 800)), 11); }
 function tuneSizes() { var m = /[?&]tunesizes=([\d,]+)/.exec(location.search); return m ? m[1].split(',').map(Number).filter(function (x) { return x > 0; }) : null; }   // for the automatic tests: small sizes
 
-/** Runs the test with a progress display inside `box`; resolves the result (or { cancelled }). */
+/** Runs the test with a progress display inside `box`; resolves the result (or { canceled }). */
 function runTuning(box, onDone, token) {
   var bar = h('progress', { max: 100, value: 0, style: { width: '100%' } }), say = h('p', { class: 'muted small', id: 'tune-step' }, 'Starting…'), tok = token || { stop: false };   /* a token from the dialog lets closing the dialog (Escape) stop the run */
   var cancel = h('button', { onclick: function () { tok.stop = true; cancel.disabled = true; say.textContent = 'Stopping…'; } }, 'Stop');
   mount(box, [bar, say, h('div', { class: 'row', style: { justifyContent: 'flex-end' } }, [cancel])]);
   var sizes = tuneSizes();
   return NFMTune.run({ Client: NFMEngineClient.Client, engineSrc: engineSrc, getEngine: getEngine, makeGraph: tuneMakeGraph, sizes: sizes ? sizes.slice(0, 2) : null, big: sizes ? (sizes[2] || 0) : undefined,
-    onStep: function (text, f) { say.textContent = text; bar.value = Math.round(f * 100); }, cancelled: function () { return tok.stop; } }).then(function (r) {
-    if (r.cancelled) { onDone(null, 'The test was stopped. Nothing was changed.'); return; }
+    onStep: function (text, f) { say.textContent = text; bar.value = Math.round(f * 100); }, canceled: function () { return tok.stop; } }).then(function (r) {
+    if (r.canceled) { onDone(null, 'The test was stopped. Nothing was changed.'); return; }
     if (r.profile) saveTune(r.profile);
     onDone(r, r.verdict);
   }, function (err) { onDone(null, 'The test ran into a problem (' + String(err && err.message || err).slice(0, 120) + '). Nothing was changed.'); });

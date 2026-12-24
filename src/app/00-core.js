@@ -490,7 +490,7 @@ function setGraph(g, push, keepView) {
 /** Change the graph through fn(g), where g holds copies of the two lists; fn must replace objects, not change them in place. */
 /*
  * The two copies are made when fn first touches a list: a change to items only (a rename, a group, an outcome mark) keeps the very same
- * link list, so no one copies it or compares it link by link afterwards. On a 16 MB table (563,000 links) copying took 1 ms in Chromium
+ * link list, so no one copies it or compares it link by link afterward. On a 16 MB table (563,000 links) copying took 1 ms in Chromium
  * and 11 ms in WebKitGTK, and each comparison 7 ms and 15 ms: Chromium and WebKitGTK read every link object to compare two references.
  */
 function edit(fn, push) {

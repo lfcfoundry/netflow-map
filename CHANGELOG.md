@@ -8,6 +8,10 @@ Tested one browser at a time in Firefox 158.0, ungoogled-chromium 156.0.8078.79 
 
 ## December 24
 
+- New example (2026.12.24.1733): family size and length of life in 159 countries, every ten years from 1963 to 2023. It opens in the Alike tab; press Play to watch families get smaller.
+- Our second online tour tells that story and measures the app as it plays.
+- Line up in the Alike tab (2026.12.24.1733): when a map has several kinds of numbers, a menu picks which one to line up by, instead of mixing them into one average. The scale shows round numbers, and the two averages' words no longer cover each other.
+- The Grid (2026.12.24.1733) now shows alike pairs of different colors in gray, so nothing alike is hidden when you pick Color by.
 - New in the Charts tab (2026.12.24.1701): Line up the pattern. Every number is a colored square, in order. Drag sideways, and when a row is as long as a pattern that repeats, the stripes stand up. Try the bikes example, or any table with dates and numbers.
 - New in the Charts tab (2026.12.24.1658): Drag through time. Each dot is an item placed by two numbers. Pull one along its own line and every dot moves through the years. Try the example of 183 countries, or open your own table with columns named by year or one row for each item and year.
 - Fixed (2026.12.24.1658): dropping a folder with more than 5,000 files read every one of them, which could freeze the page. It now stops at 5,000 and says so.

@@ -47,7 +47,7 @@ Netflow Map's code is our own, written for this app. The methods below come from
 | Move through time by dragging a dot along its own path | B. Kondo and C. Collins, "DimpVis: Exploring Time-varying Information Visualizations by Direct Manipulation", IEEE TVCG, 2014 | the Charts tab: Drag through time | [doi:10.1109/TVCG.2014.2346250](https://doi.org/10.1109/TVCG.2014.2346250) |
 | A pattern that repeats lines up when a row (or a turn of a spiral) is as long as the pattern | M. Weber, M. Alexa and W. Mueller, "Visualizing Time-Series on Spirals", IEEE Symposium on Information Visualization, 2001 | the Charts tab: Line up the pattern | [paper](https://vis.pku.edu.cn/course/datavis_f23/material/Visualizing_Time-Series_on_Spirals.pdf) |
 | Bicycles over the Fremont Bridge, Seattle, by the hour, 2013 | City of Seattle open data (public domain) | the bikes example | [Seattle open data](https://data.seattle.gov/Transportation/Fremont-Bridge-Bicycle-Counter/65db-xm6k) |
-| Income, life expectancy and population of 183 countries, 1990 to 2024 | The World Bank, World Development Indicators (CC BY 4.0) | the income and long lives example | [World Development Indicators](https://datatopics.worldbank.org/world-development-indicators/) |
+| Income, life expectancy and population of 183 countries, 1990 to 2024 | The World Bank, World Development Indicators (CC BY 4.0) | the income and long lives example, and the family size example (children per woman and life expectancy, 1963 to 2023) | [World Development Indicators](https://datatopics.worldbank.org/world-development-indicators/) |
 
 ## Finding what is alike (Alike tab)
 

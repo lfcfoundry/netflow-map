@@ -71,7 +71,7 @@ for (const [name, fn] of Object.entries(EDITS)) {
   const d1 = U.listDiff(a, sc);
   queueMicrotask(() => ok(U.listDiff(a, sc) !== d1, 'kept differences are let go when the script ends'));
 }
-// text sharing: in slices, every value the same afterwards
+// text sharing: in slices, every value the same afterward
 {
   const g = I.importAny([{ name: 't.csv', text: G.csv('complex', 3000, 3).text }], {}).graph, before = JSON.stringify(g);
   const step = U.textSharer(g); let slices = 1; while (!step(500)) slices++;

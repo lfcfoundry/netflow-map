@@ -61,26 +61,26 @@ var NFMTune = (function () {
   }
 
   /**
-   * o: { Client (NFMEngineClient.Client), engineSrc, getEngine, makeGraph(n) -> graph, sizes ([5000, 10000]), big (20000), onStep(text, fraction), cancelled() }
-   * Resolves { profile, rows, verdict, steps } (profile is what to save), or { cancelled: true }.
+   * o: { Client (NFMEngineClient.Client), engineSrc, getEngine, makeGraph(n) -> graph, sizes ([5000, 10000]), big (20000), onStep(text, fraction), canceled() }
+   * Resolves { profile, rows, verdict, steps } (profile is what to save), or { canceled: true }.
    */
   async function run(o) {
     var sizes = o.sizes || [5000, 10000], big = o.big === undefined ? 20000 : o.big, T0 = now(), rows = [], stepNo = 0, total = 5 + sizes.length * 2 + (big ? 2 : 0) + 3;
     var step = function (text) { stepNo++; if (o.onStep) o.onStep(text, Math.min(0.98, stepNo / total)); return new Promise(function (r) { setTimeout(r, 30); }); };
-    var stop = function () { return o.cancelled && o.cancelled(); };
+    var stop = function () { return o.canceled && o.canceled(); };
     var c = new o.Client(o.engineSrc, o.getEngine);
     try {
       await step('Starting a helper…'); await c.start();
       if (c.mode !== 'worker') return { profile: null, rows: rows, verdict: 'Skipped: this browser would not start a background helper, and the test would freeze the page.', skipped: true };
-      if (stop()) return { cancelled: true };
+      if (stop()) return { canceled: true };
       await step('Trying the graphics card…');
       var card = typeof NFMGpuStress === 'undefined' ? { state: 'none', why: 'No graphics-card code on this page.' } : await NFMGpuStress.probe(20000);
       c.card = card; c.cardP = Promise.resolve(card);
       var opts = { view: 'network', arrange: 'stressBest', colorBy: 'group' }, cpu = [], gpu = [], truthCpu = [], truthGpu = [];
       for (var si = 0; si < sizes.length; si++) {
-        if (stop()) return { cancelled: true };
+        if (stop()) return { canceled: true };
         var row = await measure(c, card, opts, o, sizes[si], step, stop);
-        if (!row) return { cancelled: true };
+        if (!row) return { canceled: true };
         cpu.push(row.cpuMs); gpu.push(row.cardMs); truthCpu.push(row.cpuTruth); truthGpu.push(row.cardTruth); rows.push(row);
       }
       var prof = { v: VERSION, key: deviceKey(card.state === 'ready' ? card.info : ''), when: new Date().toISOString(), threads: navigator.hardwareConcurrency || 0, card: { use: false, info: card.state === 'ready' ? card.info : '', why: card.state === 'ready' ? '' : card.why || '', max: card.state === 'ready' ? card.max : 0, minItems: 4001, sgdMax: 12500, sweeps: 2 }, secs: { cpu: law(sizes[0], cpu[0] / 1000, sizes[sizes.length - 1], cpu[cpu.length - 1] / 1000) }, rows: rows };
@@ -110,7 +110,7 @@ var NFMTune = (function () {
             return out;
           };
           var v10 = await run1(sizes[sizes.length - 1], 'mid'), v20 = big ? await run1(big, 'big', ['one smooth sweep', '40 majorization steps']) : null;
-          if (stop()) return { cancelled: true };
+          if (stop()) return { canceled: true };
           var pick = function (list) {   // fastest among those within 2% of the truest
             if (!list || !list.length) return null; var bt = Math.min.apply(null, list.map(function (x) { return x.truth; }));
             return list.filter(function (x) { return x.truth <= bt * 1.02 + 0.0005; }).sort(function (a, b) { return a.ms - b.ms; })[0];
