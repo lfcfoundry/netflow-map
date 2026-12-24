@@ -1085,8 +1085,9 @@ async function open() {
         const plain = { filter: { tone: 'none', contrast: 0, blur: 0, sharpen: 0, glow: 0, vignette: 0 }, size: 640, turnSec: 2, turns: 1, pause: 0, ease: 'linear', reverse: false, arc: 360 };
         const has = (b, t) => { const q = [...t].map((c) => c.charCodeAt(0)); for (let i = 0; i + q.length <= b.length; i++) { let k = 0; while (k < q.length && b[i + k] === q[k]) k++; if (k === q.length) return i; } return -1; };
         const gifRef = await runCfg(Object.assign({ format: 'gif' }, plain)), vd = await runCfg(Object.assign({ format: 'video' }, plain));
-        const supported = await ev(() => typeof VideoEncoder !== 'undefined' && typeof VideoFrame !== 'undefined');
-        if (!supported) say(vd.video === '' && vd.asked === 'video' && String.fromCharCode(...vd.bytes.slice(0, 6)) === 'GIF89a', 'Video asked for, this browser has no video encoder: a GIF is made instead and the result says so');
+        const enc = await ev(async () => { if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined') return 'none'; for (const codec of ['avc1.640028', 'vp09.00.10.08']) { try { if ((await VideoEncoder.isConfigSupported({ codec, width: 640, height: 640, framerate: 25, bitrate: 1e6 })).supported) return ''; } catch (e) { /* no */ } } return 'missing'; }), supported = !enc;
+        if (enc === 'missing') console.log('NOT TESTED  video files: this browser has the video tools but no H.264 or VP9 encoder on this machine' + (which === 'webkit' ? '. Install the package gstreamer1.0-plugins-good and run again' : ''));
+        if (!supported) say(vd.video === '' && vd.asked === 'video' && String.fromCharCode(...vd.bytes.slice(0, 6)) === 'GIF89a', 'Video asked for, no video encoder here: a GIF is made instead and the result says so');
         else {
           const b = vd.bytes, ok = vd.video === 'mp4' ? (String.fromCharCode(...b.slice(4, 8)) === 'ftyp' && has(b, 'moov') > 0 && has(b, 'avcC') > 0) : vd.video === 'webm' ? (b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3 && has(b, 'V_VP9') > 0) : false;
           say(ok, `Video: a ${vd.video || 'no'} file has the right headers (${b.length} bytes against ${gifRef.bytes.length} for the GIF of the same ${gifRef.frames} pictures)`);
@@ -1658,7 +1659,7 @@ async function open() {
       const side = document.querySelector('.alk-side').getBoundingClientRect(); o.fits = Array.from(document.querySelectorAll('.alk-panel select, .alk-panel button')).every((e) => e.getBoundingClientRect().right <= side.right + 1);
       document.querySelector('.axes .play').click(); o.first = (st().choice.fact || []).join(); document.querySelector('.axes .play').click(); o.stop = document.querySelector('.axes .play').textContent; return o;
     });
-    say(v.ready && v.key === 'RepublicanDemocratIndependent' && v.all > 60 && /^Comparing facts only/.test(v.on) && v.fact === 'Nominees 2025 (%)' && /nominees in 2025 only/.test(v.head) && v.fits && v.first === 'Nominees 2019 (%)' && v.stop === 'Play the years', 'the Senate example opens colored by party and is picked by year and by type of vote: ' + JSON.stringify(v));
+    say(v.ready && v.key === 'RepublicanDemocratIndependent' && v.all > 60 && /^Comparing votes: no line joins Republicans and Democrats/.test(v.on) && v.fact === 'Nominees 2025 (%)' && /^Comparing nominees in 2025: .*Republicans and Democrats/.test(v.head) && v.fits && v.first === 'Nominees 2019 (%)' && v.stop === 'Play the years', 'the Senate example opens colored by party and is picked by year and by type of vote: ' + JSON.stringify(v));
     say(r.links && r.few, 'a map with no columns is compared by its links, and a very small one says why there is nothing to show');
   }
   blk('end');
