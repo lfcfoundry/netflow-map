@@ -4,6 +4,17 @@ Copyright (c) 2026 LFC Foundry. MIT License.
 
 What changed in each build, newest first, for developers, in three depths: Quick (what changed and whether saved files, saved layouts or settings are affected), Details (where it lives, numbers with the browser named) and Deep (design reasons, tests, what was tried). People who use the app read CHANGELOG.md. Builds are stamped `year.month.day.HHMM` (US Eastern). Builds before 2026.10.26 are backfilled from the build log; their Details give the browsers each build was tested in, and docs/BENCHMARKS.md holds the measurements.
 
+## 2026.12.24.0940 · Alike in 3D, zooms, conditions, sixty years of the Senate
+
+### Quick
+`S.V.alike.mode` can now be `deep` (3D); older builds read it as the network. Conditions are not saved with the map. Facts named `(%)` that span 60 points or more inside 0 to 100 are compared by value instead of by rank, so lines and families of such maps can change.
+
+### Details
+`src/app/39-alike.js`: 3D keeps its own positions (`X.q`), started from the flat ones and pulled apart by the same `forceSim` rounds with three dimensions; `look3()` turns and projects, the rest of `paint()` is shared, with nearer dots drawn last. `chase()` glides the camera to a family and follows it while it turns. `sieve()` works out who is shown from the conditions and from the picked years (an item with no number in any picked year is left out). `src/alike.js`: the percentage rule. `tools/congress-votes/decades.py` makes `src/examples/senate-votes-1965-2026.json` from Voteview.com: Congresses 89 to 119, every third, 8,494 roll calls whose yes and no counts all match Voteview's totals, 470 senators; each number is the share of party-splitting votes on which the senator took the Democrats' side. The file grows by about 0.05 MB. `docs/testers/alike.html` is the guided tour (443 x 760): Chromium 156 and Firefox 158 in the pull request.
+
+### Deep
+With ranks, the middle Republican and the middle Democrat of 2025 stood side by side although their numbers were 16% and 80%: rank hides an empty middle. Values are used only for wide percentages because skewed amounts (population, money) still need ranks. The tour's line, how often a Republican and a Democrat cast the same vote, is counted over all pairs and all roll calls and depends on what comes up for a vote: 2025 has far more votes on nominees than 1965.
+
 ## Tester pages, 2026.12.24 (no new app build)
 
 ### Quick
