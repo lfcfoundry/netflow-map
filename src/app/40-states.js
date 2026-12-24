@@ -113,7 +113,7 @@ function ensureFrames(onProgress) {
   };
   ST.pending = step(0).then(function (fr) {
     if (token !== ST.token) throw new Error('superseded');
-    holdPositions(fr); shareRanges(fr); ST.frames = fr; ST.key = key; ST.pending = null; return fr;
+    keepUpright(fr[0], true); holdPositions(fr); shareRanges(fr); ST.frames = fr; ST.key = key; ST.pending = null; return fr;
   }, function (err) { if (token === ST.token) ST.pending = null; throw err; });
   return ST.pending;
 }

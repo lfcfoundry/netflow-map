@@ -122,6 +122,7 @@ function refreshMap(reason, force) {
     if (S.selEdges.size) S.selEdges = origSel && origSel.size ? edgesFromOrig(origSel) : new Set();
     var hadCard = !!S.cardUsed; S.cardUsed = res.card || null; if (hadCard !== !!S.cardUsed || (client && client.cardWhy)) renderMapUI();
     if (S.L.is3d === false) S.L.is3d = false;
+    keepUpright(S.L);
     var fk = [V.view, V.arrange, S.gver, V.dir, V.laneBy, V.chordBy, V.chordOrder, V.nest, V.treeShape, V.block.length, V.hideKinds.length, V.strongest, JSON.stringify(V.facets), JSON.stringify(V.around)].join('|');
     var fit = fk !== lastFitKey && reason !== 'look';
     if (S.tab !== 'map') { if (fit) S.needFit = true; fit = false; }   /* built for export while another tab is open: the stage has no size now, so it fits when the Map is shown */
@@ -237,6 +238,71 @@ function sceneOpts() {
   return o;
 }
 function pinKey() { return S.V.view + '|' + S.V.arrange; }
+/*
+ * Keeping a network map the right way round after an edit.
+ * The arrangement works out distances between items, not which way is up, so adding a few links could turn or mirror the whole picture. After each build
+ * the fresh positions are turned, mirrored and moved as one rigid piece to sit as close as possible to where the same items were before. Shapes, distances and
+ * the engine's saved layouts are untouched. V.turns[view|arrangement] = { s: which engine layout, t: [cos, sin, mirror, x, y] } travels with the settings and
+ * saved views, because items placed by hand are kept as positions on the picture.
+ */
+var UPRIGHT = { last: {}, seen: new Map(), name: null }, UPRIGHT_ARR = { stress: 1, stressBest: 1, force: 1, closeness: 1 };
+function uprightForget() { UPRIGHT.last = {}; UPRIGHT.seen.clear(); }
+/** A short name for the engine's own positions: the same layout gives the same name, so undoing an edit finds the exact turn it had. */
+function layoutSign(L) { var x = 2166136261, N = L.nodes, i; for (i = 0; i < N.length; i++) { x = Math.imul(x ^ Math.round(N[i].cx * 8), 16777619); x = Math.imul(x ^ Math.round(N[i].cy * 8), 16777619); } return N.length + '.' + (x >>> 0).toString(36); }
+/** True when nearly all items hang together. Separate pieces are packed in rows, and rows only look right after quarter turns. */
+function mostlyOnePiece(L) {
+  var N = L.nodes, n = N.length, up, at, i, sz, mx = 0; if (n > 20000) return false;
+  up = new Int32Array(n); at = new Map(); sz = new Int32Array(n); for (i = 0; i < n; i++) { up[i] = i; at.set(N[i].id, i); }
+  var top = function (k) { while (up[k] !== k) { up[k] = up[up[k]]; k = up[k]; } return k; };
+  L.edges.forEach(function (e) { var a = at.get(e.from), b = at.get(e.to); if (a !== undefined && b !== undefined) up[top(a)] = top(b); });
+  for (i = 0; i < n; i++) { var t = top(i); if (++sz[t] > mx) mx = sz[t]; }
+  return mx >= n * 0.8;
+}
+/** The rigid move that best puts the new positions Q on the old ones P (x then y for each item), or null when the two pictures have too little in common. */
+function bestTurn(Q, P, free) {
+  var n = Q.length / 2, i, qx = 0, qy = 0, px = 0, py = 0; if (n < 3) return null;
+  for (i = 0; i < n; i++) { qx += Q[2 * i]; qy += Q[2 * i + 1]; px += P[2 * i]; py += P[2 * i + 1]; }
+  qx /= n; qy /= n; px /= n; py /= n;
+  var xx = 0, xy = 0, yx = 0, yy = 0, sq = 0, sp = 0;
+  for (i = 0; i < n; i++) { var a = Q[2 * i] - qx, b = Q[2 * i + 1] - qy, c = P[2 * i] - px, d = P[2 * i + 1] - py; xx += a * c; xy += a * d; yx += b * c; yy += b * d; sq += a * a + b * b; sp += c * c + d * d; }
+  if (!(sq > 0 && sp > 0)) return null;
+  var best = null; [1, -1].forEach(function (m) {
+    var A = m * xx + yy, B = m * xy - yx, h = Math.sqrt(A * A + B * B) || 1, co = A / h, si = B / h;
+    if (!free) { if (Math.abs(co) >= Math.abs(si)) { co = co < 0 ? -1 : 1; si = 0; } else { si = si < 0 ? -1 : 1; co = 0; } }
+    var sc = co * A + si * B; if (!best || sc > best.sc * 1.001) best = { sc: sc, co: co, si: si, m: m };
+  });
+  if (best.sc / Math.sqrt(sq * sp) < 0.15) return null;
+  return [best.co, best.si, best.m, px - (best.co * best.m * qx - best.si * qy), py - (best.si * best.m * qx + best.co * qy)];
+}
+/** Puts a fresh network layout the way round the last one was. peek: use the turn without noting it down (the pictures of a timeline). */
+function keepUpright(L, peek) {
+  if (!L || L.turned || L.view !== 'network' || L.is3d || !own(UPRIGHT_ARR, S.V.arrange) || !L.nodes.length) return;
+  if (UPRIGHT.name !== S.graph.name) { uprightForget(); UPRIGHT.name = S.graph.name; }
+  var key = pinKey(), all = S.V.turns || (S.V.turns = {}), kept = own(all, key) ? all[key] : null, sign = layoutSign(L), last = UPRIGHT.last[key], N = L.nodes, i, t = null;
+  if (kept && !UPRIGHT.seen.has(kept.s)) UPRIGHT.seen.set(kept.s, kept.t);
+  if (UPRIGHT.seen.has(sign)) t = UPRIGHT.seen.get(sign);
+  else if (last) {
+    var at = new Map(), Q = [], P = [], pins = S.V.pins[key] || {};
+    for (i = 0; i < N.length; i++) at.set(N[i].nodeId || N[i].id, N[i]);
+    last.ids.forEach(function (id, k) { var n = at.get(id); if (n && !own(pins, id)) { Q.push(n.cx, n.cy); P.push(last.xy[2 * k], last.xy[2 * k + 1]); } });
+    if (Q.length >= Math.min(N.length, last.ids.length)) t = bestTurn(Q, P, mostlyOnePiece(L));   /* at least half of the items are the same ones */
+  } else if (kept) t = kept.t;
+  var still = !t || (t[0] === 1 && !t[1] && t[2] === 1 && Math.abs(t[3]) < 1e-6 && Math.abs(t[4]) < 1e-6);
+  if (still) t = [1, 0, 1, 0, 0];
+  else for (i = 0; i < N.length; i++) { var n = N[i], x = n.cx * t[2], y = n.cy; n.cx = t[0] * x - t[1] * y + t[3]; n.cy = t[1] * x + t[0] * y + t[4]; n.x = n.cx - n.w / 2; n.y = n.cy - n.h / 2; }
+  L.turned = true; if (peek) return;
+  UPRIGHT.seen.delete(sign); UPRIGHT.seen.set(sign, t); if (UPRIGHT.seen.size > 40) UPRIGHT.seen.delete(UPRIGHT.seen.keys().next().value);
+  var step = Math.max(1, Math.ceil(N.length / 4000)), ids = [], xy = [];
+  for (i = 0; i < N.length; i += step) { ids.push(N[i].nodeId || N[i].id); xy.push(N[i].cx, N[i].cy); }
+  UPRIGHT.last[key] = { ids: ids, xy: xy };
+  if (still) { if (kept) { delete all[key]; saveView(); } } else if (!kept || kept.s !== sign) { all[key] = { s: sign, t: t }; saveView(); }
+}
+/** Turns read from a file, a shared view or storage: only well-formed ones are kept. */
+function cleanTurns(v) {
+  var out = {}; if (!v || typeof v !== 'object') return out;
+  Object.keys(v).slice(0, 20).forEach(function (k) { var e = v[k], t = e && e.t; if (e && typeof e.s === 'string' && e.s.length < 40 && Array.isArray(t) && t.length === 5 && t.every(function (x) { return typeof x === 'number' && isFinite(x); }) && Math.abs(t[0] * t[0] + t[1] * t[1] - 1) < 1e-6 && Math.abs(t[2]) === 1) out[k] = { s: e.s, t: t.slice() }; });
+  return out;
+}
 function applyPins(L) {
   var pins = S.V.pins[pinKey()]; if (!pins || L.view !== 'network' || L.is3d) return;
   L.nodes.forEach(function (n) { var id = n.nodeId || n.id, p = own(pins, id) ? pins[id] : null; if (p && typeof p[0] === 'number' && typeof p[1] === 'number') { n.cx = p[0]; n.cy = p[1]; } });

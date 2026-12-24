@@ -8,6 +8,7 @@ Tested one browser at a time in Firefox 158.0, ungoogled-chromium 156.0.8078.79 
 
 ## December 24
 
+- Network maps (2026.12.24.1748) stay the right way round after you add or remove something. Before, the whole picture could turn or mirror itself.
 - New example (2026.12.24.1733): family size and length of life in 159 countries, every ten years from 1963 to 2023. It opens in the Alike tab; press Play to watch families get smaller.
 - Our second online tour tells that story and measures the app as it plays.
 - Line up in the Alike tab (2026.12.24.1733): when a map has several kinds of numbers, a menu picks which one to line up by, instead of mixing them into one average. The scale shows round numbers, and the two averages' words no longer cover each other.
