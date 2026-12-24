@@ -6,6 +6,10 @@ What changed in Netflow Map, in plain words, newest first. Developer notes, in t
 
 Tested one browser at a time in Firefox 158.0, ungoogled-chromium 156.0.8078.79 and WebKitGTK 2.54.5 (the December 17 build; earlier builds used Firefox 158.0, ungoogled-chromium 155 and WebKitGTK 2.52.6). Not tested for any build: Safari itself, any iPhone, Chrome on a phone.
 
+## December 24
+
+- New Alike tab (2026.12.24.0042): see which items in a map are alike, as a network or as a grid, and why. Choose what counts (concepts, language, nouns, features, facts, or single columns) and the picture changes in about 0.02 s. The file grows from 2.4 to 4.8 MB for the word lists; the app is ready as fast as before.
+
 ## December 23
 
 - A table with from, to and amount columns now draws its Sankey band widths from the amounts, from every start (2026.12.23.1642). Before, the bands came out equal. Reload and saved map files keep this.

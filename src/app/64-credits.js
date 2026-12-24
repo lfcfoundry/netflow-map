@@ -32,6 +32,12 @@ var CREDITS = [
     ['Tidy tree in linear time', 'E. Reingold and J. Tilford, "Tidier Drawings of Trees", IEEE TSE, 1981; C. Buchheim, M. Jünger and S. Leipert, "Improving Walker\'s Algorithm to Run in Linear Time", Graph Drawing 2002', 'netflow-hierarchy (Tree)', [['doi:10.1109/TSE.1981.234519', 'https://doi.org/10.1109/TSE.1981.234519'], ['doi:10.1007/3-540-36151-0_32', 'https://doi.org/10.1007/3-540-36151-0_32']]],
     ['Hierarchical edge bundling', 'D. Holten, "Hierarchical Edge Bundles", IEEE TVCG, 2006', 'netflow-circular (Bundles)', [['doi:10.1109/TVCG.2006.147', 'https://doi.org/10.1109/TVCG.2006.147']]],
   ]],
+  ['Finding what is alike', [
+    ['Families of alike items, joined by the smallest rise in spread', 'J. H. Ward, "Hierarchical Grouping to Optimize an Objective Function", J. American Statistical Association, 1963', 'the Alike tab (families when one thing is compared)', [['doi:10.1080/01621459.1963.10500845', 'https://doi.org/10.1080/01621459.1963.10500845']]],
+    ['Steady families: group many random parts of the data and keep what stays together', 'S. Monti, P. Tamayo, J. Mesirov and T. Golub, "Consensus Clustering", Machine Learning, 2003', 'the Alike tab (families that do not jump when a value changes)', [['doi:10.1023/A:1023949509487', 'https://doi.org/10.1023/A:1023949509487']]],
+    ['Which nouns are kinds of the same thing', 'WordNet 3.1, Princeton University (WordNet license, text in vendor/word-lists)', 'the Alike tab: word lists stored in the page', [['WordNet', 'https://wordnet.princeton.edu/']]],
+    ['Which words mean nearly the same', 'potion-base-8M and Model2Vec by MinishLab (MIT), a word table made with AI and only looked up here', 'the Alike tab: word lists stored in the page', [['Model2Vec on GitHub', 'https://github.com/MinishLab/model2vec']]],
+  ]],
 ];
 /** Opens the Credits dialog: every borrowed idea, the original work and authors, and a link to the source. */
 function creditsDialog() {

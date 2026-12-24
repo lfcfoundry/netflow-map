@@ -4,6 +4,17 @@ Copyright (c) 2026 LFC Foundry. MIT License.
 
 What changed in each build, newest first, for developers, in three depths: Quick (what changed and whether saved files, saved layouts or settings are affected), Details (where it lives, numbers with the browser named) and Deep (design reasons, tests, what was tried). People who use the app read CHANGELOG.md. Builds are stamped `year.month.day.HHMM` (US Eastern). Builds before 2026.10.26 are backfilled from the build log; their Details give the browsers each build was tested in, and docs/BENCHMARKS.md holds the measurements.
 
+## 2026.12.24.0042 · The Alike tab
+
+### Quick
+New tab `alike` (network and grid of alike items). The view settings gain `alike` (kept in the browser and in map files; cleaned on load). Older saved maps are not affected. `index.html` grows from 2.37 to 4.78 MB: word lists for the meaning comparisons, unpacked the first time the tab is opened.
+
+### Details
+`src/alike.js` (engine, `NFMAlike`), `src/alike-worker.js` (its worker), `src/app/39-alike.js` (the tab), `vendor/lfc-similar.js` (exact copy of JS-modules lfc-similar 0.2.0, folds spellings scoring 90 or more), `vendor/word-lists/` (WordNet noun tree and a 48-number word table, made by `tools/word-lists/`). `tools/build.mjs` packs them into text scripts after the app script, so the app starts before the browser reads them. World Factbook 2015 map, 171 countries, 21 columns: first compare 0.49 s in ungoogled Chromium 156 and Firefox 158, 0.6 s in WebKitGTK 2.54.5; a new choice gives new lines in 5 to 30 ms. Moving frames: 60 FPS in Chromium and Firefox, typical frame 18 to 20 ms in WebKitGTK (an empty page there: 17 ms). App ready after opening the file (median of 11 in Chromium and Firefox, 8 in WebKitGTK): 122 to 124 ms, 199 to 202 ms, 139 to 136 ms; the browser finishes reading the whole file 7 to 29 ms later than before. Up to 800 items; larger maps use the 800 with the most links and say so. The worker is ended a minute after leaving the tab. Tests: `test/alike.test.js`, block `alike` in `test/browser.test.js`.
+
+### Deep
+Every comparison becomes a rank among all pairs, so scores from words and numbers can be added. Pairs tied for the very best all rank 1 (without that, a map with one short column had no lines). Families: average linkage on ranks, repeated on random 85% of the items with random weights on the comparisons, and kept where the repeats agree (consensus clustering); one comparison alone uses Ward's rule. Changing 1% of the cells keeps 0.70 to 0.95 of the family pairs. WebKitGTK: one long path holding hundreds of lines took 28 ms a frame, single strokes 19, so lines are stroked one by one; names are drawn once into small pictures.
+
 ## 2026.12.23.1642 · Table Sankeys draw the amounts
 
 ### Quick
