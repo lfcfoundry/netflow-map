@@ -8,7 +8,7 @@ var ALIKE = (function () {
   var SAY = { concepts: 'what the words mean', language: 'how the text is worded', nouns: 'things and names mentioned', features: 'values in common', facts: 'numbers that are close', links: 'linked to the same items' };
   var root = null, el = {}, W = null, map = null, R = null, key = 0, C = null, mode = 'net', cur = {}, F = [], f = 0, zoom = null, pick = null, dot = -1, geo = null, X = null, L = [], keep = null, hueOf = null, HUE = HUE_L;
   var heat = 0, raf = 0, view = null, cam = { k: 1, x: 0, y: 0 }, before = null, want = null, busy = false, turn = 0, asked = null, rounds = [], axes = null, playT = 0, dye = null, restT = 0, askAt = 0, widths = new Map(), laid = false, doneTurn = 0;
-  var yaw = .5, tilt = .35, spin = false, view3 = null, goal = null, fam = null, conds = [], where = [], filterMs = 0, line = null, plates = null, frameAt = 0, lineCol = '', frameMs = 16, morph = null, famU = 0, famWas = null, camV = [0, 0, 0], viewV = [0, 0, 0, 0], view3V = [0, 0, 0, 0, 0];   /* the 3D view's angle; where the camera is heading (a list of items, empty for all of them); the family looked at; the conditions */
+  var arrive = false, sorting = null, yaw = .5, tilt = .35, spin = false, view3 = null, goal = null, fam = null, conds = [], where = [], filterMs = 0, line = null, plates = null, frameAt = 0, lineCol = '', frameMs = 16, morph = null, famU = 0, famWas = null, camV = [0, 0, 0], viewV = [0, 0, 0, 0], view3V = [0, 0, 0, 0, 0];   /* the 3D view's angle; where the camera is heading (a list of items, empty for all of them); the family looked at; the conditions */
   var defaults = function () { return { w: {}, feat: null, fact: null, min: .95, per: 3, dye: '' }; };
   var cap1 = function (s) { s = String(s); return s.charAt(0).toUpperCase() + s.slice(1); }, short = function (k) { return String(k).replace(/ \(.*/, ''); }, bare = function (k) { return String(k).replace(/ \((%|\$|sq km)\)/, ''); };
   var midway = function (s) { return /^.[A-Z0-9]/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1); };   /* mid-sentence: Passage 2017 becomes passage 2017, GDP stays */
@@ -59,7 +59,7 @@ var ALIKE = (function () {
     var n = map.nodes.length; el.body.hidden = true; el.wait.hidden = false; el.wait.textContent = '';
     if (n < 5) { el.wait.append(h('p', null, map.total ? 'Comparing needs at least 5 ' + many() + '. This map has ' + map.total + '.' : 'Bring in some data first, and this tab shows which ' + many() + ' are alike.'), h('button', { class: 'primary', onclick: function () { showTab('data'); } }, 'Go to Data')); return; }
     var byLinks = map.links.length > 0 && map.cols.every(function (c) { return /^(group|label)$/i.test(c[0]) || c[0] === word('Group'); }); if (byLinks) map.cols = []; if (!byLinks && !map.cols.length) { el.wait.append(h('p', null, 'There is nothing to compare yet: the ' + many() + ' have no columns and no links.')); return; }
-    el.wait.append(h('p', null, 'Comparing every pair\u2026'));
+    el.wait.append(gathering(), h('p', { role: 'status' }, 'Comparing all ' + (n * (n - 1) / 2).toLocaleString('en-US') + ' pairs\u2026'));
     startWorker(my, byLinks);
   }
   function startWorker(my, byLinks) {
@@ -70,6 +70,8 @@ var ALIKE = (function () {
       W.postMessage({ map: { nodes: map.nodes, cols: map.cols, links: byLinks ? map.links : null }, tab: tab, vec: vec, deg: map.deg, want: Math.max(2, Math.min(8, Math.round(Math.sqrt(map.nodes.length / 2)))), key: my }, [vec]);
     }).catch(function (e) { if (my === key) trouble(e && e.message); });
   }
+  /* shown while the comparing runs: mixed dots that keep sorting themselves into two groups. Only moves and fades, so it keeps going while the page is busy. */
+  function gathering() { var l = [], k, c, w; for (k = 0; k < 24; k++) { c = k % 6; w = (k * 7 + (k >> 2)) % 2; l.push(h('i', { class: w ? 'b' : '', style: { '--x': (c * 18 - 45) + 'px', '--y': ((k / 6 | 0) * 18 - 27) + 'px', '--u': ((w ? 1 : -1) * 42 + ((k >> 1) % 3 - 1) * 15) + 'px', '--v': (((k >> 1) / 3 | 0) * 15 - 22) + 'px', '--d': (k * 37 % 24) * 14 + 'ms' } })); } return h('div', { class: 'alk-dots', 'aria-hidden': 'true' }, l); }
   function stopWorker() { if (W) { W.terminate(); W = null; } }
   function trouble(why) { stopWorker(); if (window.NFMReport && NFMReport.error) try { NFMReport.error(new Error('alike: ' + why)); } catch (e) { /* only a note */ } el.body.hidden = true; el.wait.hidden = false; el.wait.textContent = ''; el.wait.append(h('p', null, 'The comparing stopped with an error, so there is nothing to show.'), h('button', { onclick: begin }, 'Try again')); }
   function post(m) { m.key = key; if (W) W.postMessage(m); }
@@ -408,13 +410,13 @@ var ALIKE = (function () {
   function fams() {
     var co = colors(); mount(el.fams, cur.list.map(function (g, k) {
       return h('button', { class: 'fam', onclick: function () { if (mode !== 'grid') { focus(g); return; } zoom = [k, k]; say(g.items.length > 1 ? nm(g.star) + ' and the ' + (g.items.length - 1) + ' ' + (g.items.length === 2 ? one() : many()) + ' most like it.' : nm(g.star) + ', on its own.'); show(); } },
-        [h('i', { style: { background: hue(g.hue), color: co.on } }, g.hue + 1), h('b', null, famName(g)), h('small', null, groupWords(g))]);
+        [h('i', { style: dye && mode === 'grid' ? { background: co.fg, color: co.bg } : { background: hue(g.hue), color: co.on } }, g.hue + 1), h('b', null, famName(g)), h('small', null, groupWords(g))]);
     }));
   }
   function show() {
     if (mode !== 'grid') return; panel(); draw(); el.spot.hidden = true; el.fams.hidden = !!pick; el.card.hidden = el.why.hidden = !pick;
     if (pick) { asked = pick; post({ i: pick[0], j: pick[1] }); } else fams();
-    mount(el.hint, zoom ? h('button', { onclick: function () { zoom = null; if (!pick) say(F[0].t()); show(); } }, '\u2039 All families') : h('span', null, 'Each block is a family. Darker is more alike. ' + T('Click', 'Tap') + ' a square to see why.'));
+    mount(el.hint, zoom ? h('button', { onclick: function () { zoom = null; if (!pick) say(F[0].t()); show(); } }, '\u2039 All families') : h('span', null, 'Every row and every column is one of the ' + many() + ', in the same order, so each square is a pair. Darker is more alike, and each numbered block is a family. ' + T('Click', 'Tap') + ' a square to see why.'));
   }
   function card(d) {
     var w = d.why, i = d.i, j = d.j, rows = [], below = 0, all = 0, n = R.n, a, b, v = P(i, j); for (a = 0; a < n; a++) for (b = a + 1; b < n; b++) { all++; if (cur.P[a * n + b] < v) below++; } var pct = below >= all - 1 ? 100 : Math.floor(below / all * 1000) / 10;
@@ -432,16 +434,33 @@ var ALIKE = (function () {
     var rows = zoom ? gs[zoom[0]].items : cur.order, cols = zoom ? gs[zoom[1]].items : cur.order, pad = zoom ? (phone ? 96 : 150) : 0, gap = zoom ? 0 : phone ? 2 : 4, extra = zoom ? 0 : gap * (gs.length - 1), cell = Math.min((H - pad - extra) / rows.length, (wide - pad - extra) / cols.length, 34);
     var lay = function (l, z, o) { var k = 0, c = 0; for (var q = 0; q < l.length; q++) { z.push(o); o += cell; if (!zoom && ++c === gs[k].items.length) { o += gap; k++; c = 0; } } return o; }, wx = lay(cols, X1, pad), hy = lay(rows, Y1, pad); fit(cv, wx, hy); var c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, wx, hy);
     gs.forEach(function (g, k) { g.items.forEach(function (i) { fam[i] = k; }); });
-    for (a = 0; a < rows.length; a++) for (b = 0; b < cols.length; b++) { var i = rows[a], j = cols[b], inn = fam[i] === fam[j], s = i === j ? 1 : Math.max(0, P(i, j)), al = inn ? .22 + .78 * Math.pow(Math.max(0, (s - .5) / .5), 1.6) : .035 + .4 * Math.pow(Math.max(0, (s - .82) / .18), 1.5), g1 = cell > 9 ? 1 : -.35; c.globalAlpha = pick && !zoom ? al * .5 : al; c.fillStyle = inn ? hue(gs[fam[i]].hue) : co.cell; c.fillRect(X1[b], Y1[a], cell - g1, cell - g1); }
-    c.globalAlpha = 1; c.fillStyle = co.fg; var ff = 'px system-ui,sans-serif';
+    for (a = 0; a < rows.length; a++) for (b = 0; b < cols.length; b++) { var i = rows[a], j = cols[b], inn = dye ? dye.of[i] === dye.of[j] : fam[i] === fam[j], s = i === j ? 1 : Math.max(0, P(i, j)), al = inn ? .22 + .78 * Math.pow(Math.max(0, (s - .5) / .5), 1.6) : .035 + .4 * Math.pow(Math.max(0, (s - .82) / .18), 1.5), g1 = cell > 9 ? 1 : -.35; c.globalAlpha = pick && !zoom ? al * .5 : al; c.fillStyle = inn ? hue(dye ? dye.of[i] : gs[fam[i]].hue) : co.cell; c.fillRect(X1[b], Y1[a], cell - g1, cell - g1); }
+    c.globalAlpha = 1; c.fillStyle = co.fg; var ff = 'px system-ui,sans-serif', first = arrive && !zoom && !pick && rows.length > 2 && !reduceMotion ? copyOf(cv) : null; arrive = false; if (sorting) cancelAnimationFrame(sorting.raf); sorting = null;
     if (zoom) { c.font = Math.max(7, Math.min(14, cell * .92)) + ff; c.textBaseline = 'middle'; c.textAlign = 'right'; if (cell > 6) { rows.forEach(function (i, a) { c.fillText(nm(i), pad - 6, Y1[a] + cell / 2, pad - 8); }); cols.forEach(function (j, b) { c.save(); c.translate(X1[b] + cell / 2, pad - 6); c.rotate(-Math.PI / 2); c.textAlign = 'left'; c.fillText(nm(j), 0, 0, pad - 8); c.restore(); }); } }
-    else if (!pick) { var at = 0; gs.forEach(function (g) { var o = X1[at], z = cell * g.items.length, r = Math.min(z * .8, phone ? 20 : 28), mx = o + z / 2; at += g.items.length; if (r < 12) return; c.fillStyle = hue(g.hue); c.beginPath(); c.roundRect(mx - r / 2, mx - r / 2, r, r, 5); c.fill(); c.strokeStyle = co.on; c.lineWidth = 1.5; c.stroke(); c.fillStyle = co.on; c.font = '700 ' + r * .62 + ff; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(g.hue + 1, mx, mx + 1); }); }
+    else if (!pick) { var at = 0; gs.forEach(function (g) { var o = X1[at], z = cell * g.items.length, r = Math.min(z * .8, phone ? 20 : 28), mx = o + z / 2; at += g.items.length; if (r < 12) return; c.fillStyle = dye ? co.fg : hue(g.hue); c.beginPath(); c.roundRect(mx - r / 2, mx - r / 2, r, r, 5); c.fill(); c.strokeStyle = co.on; c.lineWidth = 1.5; c.stroke(); c.fillStyle = dye ? co.bg : co.on; c.font = '700 ' + r * .62 + ff; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(g.hue + 1, mx, mx + 1); }); }
     if (pick) {
       var ra = rows.indexOf(pick[0]), rb = cols.indexOf(pick[1]), ps = pick; if (!zoom && ra > rb) { ps = [pick[1], pick[0]]; ra = rows.indexOf(ps[0]); rb = cols.indexOf(ps[1]); }
       if (ra >= 0 && rb >= 0) { var r = Math.max(phone ? 9 : 11, cell * .75), x = X1[rb] + cell / 2, y = Y1[ra] + cell / 2; c.beginPath(); c.arc(x, y, r, 0, 7); c.lineWidth = 6; c.strokeStyle = co.bg; c.stroke(); c.lineWidth = 3; c.strokeStyle = co.fg; c.stroke();
         if (!zoom) { var t = nm(pick[0]) + ' + ' + nm(pick[1]); c.font = '600 ' + (phone ? 14 : 15) + ff; c.textAlign = 'left'; c.textBaseline = 'middle'; var tw = Math.min(wx - 8, c.measureText(t).width + 18), lx = Math.max(2, Math.min(wx - tw - 2, x > wx / 2 ? x - r - 8 - tw : x + r + 8)), ly = lx + tw > x - r && lx < x + r ? (y > hy / 2 ? y - 34 : y + 34) : y; ly = Math.max(15, Math.min(hy - 15, ly)); c.fillStyle = co.fg; c.beginPath(); c.roundRect(lx, ly - 14, tw, 28, 7); c.fill(); c.fillStyle = co.bg; c.fillText(t, lx + 9, ly + 1, tw - 18); } }
     }
-    cv.setAttribute('aria-label', el.h.textContent); geo = { X: X1, Y: Y1, cell: cell, rows: rows, cols: cols, fam: fam };
+    cv.setAttribute('aria-label', el.h.textContent); geo = { X: X1, Y: Y1, cell: cell, rows: rows, cols: cols, fam: fam }; if (first) sortIn(first, X1, cell, wx, hy, dpr);
+  }
+  /* The grid arrives mixed up and sorts itself, rows first and then columns, so the blocks are seen forming. Whole rows and columns are copied from the finished picture, so a frame costs one copy for each item. */
+  function copyOf(cv) { var o = document.createElement('canvas'); o.width = cv.width; o.height = cv.height; o.getContext('2d').drawImage(cv, 0, 0); return o; }
+  function sortIn(pic, at, cell, w, h2, dpr, hold, each, done) {
+    var n = at.length, whole = done || copyOf(el.cv), mixed = document.createElement('canvas'), m = null, c = el.cv.getContext('2d'), to = [], s = 7, k, j, x, z = cell * dpr, t0 = 0, me; hold = hold || 250; each = each || 800; if (sorting) cancelAnimationFrame(sorting.raf);
+    for (k = 0; k < n; k++) to.push(k); for (k = n - 1; k > 0; k--) { s = s * 16807 % 2147483647; j = s % (k + 1); x = to[k]; to[k] = to[j]; to[j] = x; }
+    mixed.width = pic.width; mixed.height = pic.height; m = mixed.getContext('2d'); for (k = 0; k < n; k++) m.drawImage(pic, at[k] * dpr, 0, z, pic.height, at[to[k]] * dpr, 0, z, pic.height);
+    var ease = function (u) { u = Math.max(0, Math.min(1, u)); return u * u * u * (u * (u * 6 - 15) + 10); };
+    me = sorting = { wide: el.box.clientWidth, raf: 0, again: function (a, b) { sortIn(pic, at, cell, w, h2, dpr, a, b, whole); }, step: 0 };
+    (function one1(t) {
+      if (me !== sorting) return; if (!t) t = performance.now(); if (!t0) t0 = t; var from = performance.now(), q = t - t0 - hold, u = ease(q / each), v = ease((q - each * 1.15) / each), f = Math.max(0, Math.min(1, (q - each * 2.15) / 300)), k, y; me.step = q < 0 ? 0 : v < 1 ? u < 1 ? 1 : 2 : 3;
+      c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.clearRect(0, 0, pic.width, pic.height);
+      if (u < 1) for (k = 0; k < n; k++) { y = (at[to[k]] + (at[k] - at[to[k]]) * u) * dpr; c.drawImage(mixed, 0, at[k] * dpr, pic.width, z, 0, y, pic.width, z); }
+      else if (v < 1) for (k = 0; k < n; k++) { y = (at[to[k]] + (at[k] - at[to[k]]) * v) * dpr; c.drawImage(pic, at[k] * dpr, 0, z, pic.height, y, 0, z, pic.height); }
+      else { if (f < 1) { c.globalAlpha = 1 - f; c.drawImage(pic, 0, 0); c.globalCompositeOperation = 'lighter'; c.globalAlpha = f; } c.drawImage(whole, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }   /* the squares are see-through, so the two pictures are blended, never stacked */
+      rounds.push(performance.now() - from); if (rounds.length > 600) rounds.shift(); if (f < 1) me.raf = requestAnimationFrame(one1); else me.over = true;
+    })(0);
   }
   function hit(e) { var r = el.cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, a = geo.Y.length - 1, b = geo.X.length - 1; while (a >= 0 && geo.Y[a] > y) a--; while (b >= 0 && geo.X[b] > x) b--; return a < 0 || b < 0 || geo.rows[a] === geo.cols[b] ? null : [geo.rows[a], geo.cols[b]]; }
   function gridTap(e) {
@@ -457,7 +476,7 @@ var ALIKE = (function () {
   function go(m, quiet) {
     morph = X && X.sx && (m === 'net' && mode === 'deep' || m === 'deep' && mode === 'net') ? { x: X.sx.slice(), y: X.sy.slice(), u: 0 } : null;
     if (m !== mode) { cam = { k: 1, x: 0, y: 0 }; el.fit.hidden = true; } if (m === 'line' && !R.fact.length) m = 'net'; mode = m; spin = false; goal = null; fam = null; view3 = null; free(); if (m === 'deep') deepen(); turnWord(); if (!quiet) store(); zoom = null; pick = null; dot = -1; before = null; root.dataset.mode = m; Array.from(el.tabs.children).forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.m === m)); }); var net = m !== 'grid';
-    if (plates && !morph) plates.clear(); if (m === 'line') lined(); el.ybar.hidden = m !== 'line'; el.count.hidden = m === 'line'; Array.from(el.tabs.children).forEach(function (b) { if (b.dataset.m === 'line') b.hidden = !R.fact.length; }); el.nbox.hidden = el.foot.hidden = !net; el.left.hidden = el.nav.hidden = net; el.panel.open = net; if (raf) cancelAnimationFrame(raf); raf = 0; if (net) { head(); side(); wake(X.seen[m] === X.ver || m === 'net' && !X.seen.net ? 0 : 1); } else find(0, true);
+    if (plates && !morph) plates.clear(); if (m === 'line') lined(); el.ybar.hidden = m !== 'line'; el.count.hidden = m === 'line'; Array.from(el.tabs.children).forEach(function (b) { if (b.dataset.m === 'line') b.hidden = !R.fact.length; }); el.nbox.hidden = el.foot.hidden = !net; el.left.hidden = el.nav.hidden = net; el.panel.open = net; if (raf) cancelAnimationFrame(raf); raf = 0; if (net) { head(); side(); wake(X.seen[m] === X.ver || m === 'net' && !X.seen.net ? 0 : 1); } else { arrive = true; find(0, true); arrive = false; }
   }
   function aim(e) {
     var r = el.net.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, b = 324, k = -1, i, l = null; if (mode === 'line') { k = line.hit(x, y); return k < 0 ? null : [k]; } for (i = 0; i < R.n; i++) { if (keep && !keep[i]) continue; var d = Math.pow(X.sx[i] - x, 2) + Math.pow(X.sy[i] - y, 2); if (d < b) { b = d; k = i; } } if (k >= 0) return [k];
@@ -480,7 +499,7 @@ var ALIKE = (function () {
         h('label', { class: 'rng' }, [h('span', null, ['How alike to be joined', mk('minv', 'output')]), mk('min', 'input', { type: 'range', min: 0, max: 4, step: 1, oninput: function (e) { var v = CUT[+e.target.value]; tune(function () { C.min = v; }); } })]),
         h('label', { class: 'rng' }, [h('span', null, ['Lines', mk('perv', 'output')]), mk('per', 'input', { type: 'range', min: 1, max: 6, step: 1, oninput: function (e) { var v = +e.target.value; tune(function () { C.per = v; }); } })]),
         mk('showbox', 'div', { class: 'rng' }, [h('span', null, 'Show only'), mk('rules', 'div'), mk('add', 'select', { 'aria-label': 'Add a condition', onchange: function () { var w = where[+el.add.value]; if (el.add.value === '' || !w) return; conds.push(w.list ? { of: w, v: w.list[0][0] } : { of: w, op: 'min', v: w.mid }); el.add.value = ''; filter(); } })]),
-        mk('dyebox', 'label', { class: 'rng' }, [h('span', null, 'Color by'), mk('dye', 'select', { onchange: function () { colorBy(el.dye.value); store(); if (mode !== 'grid' && !pick && dot < 0 && !fam) head(); } })]),
+        mk('dyebox', 'label', { class: 'rng' }, [h('span', null, 'Color by'), mk('dye', 'select', { onchange: function () { colorBy(el.dye.value); store(); if (mode === 'grid') show(); else if (!pick && dot < 0 && !fam) head(); } })]),
         h('button', { class: 'wide', onclick: function () { conds = []; rules(); filter(true); stopPlay(); set(function () { C = defaults(); }, true); goal = []; el.dye.value = ''; colorBy(''); if (mode === 'grid') say(F[0].t()); } }, 'Start over')]), mk('fams', 'div', { class: 'alk-fams' })]),
       mk('foot', 'div', { class: 'alk-foot muted' }, [mk('key', 'span', { class: 'alk-key' }), mk('count', 'span'), mk('hint2', 'span')])]));
     var pts = new Map(), moved = 0, was = null, nb = el.net;
@@ -498,13 +517,13 @@ var ALIKE = (function () {
     nb.addEventListener('wheel', function (e) { var out = e.deltaY > 0; if (out && cam.k === 1) return; e.preventDefault(); var r = nb.getBoundingClientRect(); zoomBy(Math.exp(-Math.max(-100, Math.min(100, e.deltaY)) * .003), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
     new ResizeObserver(redraw).observe(root); new MutationObserver(redraw).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   }
-  function redraw() { if (!laid || !R || S.tab !== 'alike' || !X) return; if (mode === 'grid') show(); else { view = view3 = null; colors(); colorBy(C.dye); fams(); wake(0); } }
+  function redraw() { if (!laid || !R || S.tab !== 'alike' || !X) return; if (mode === 'grid') { if (sorting && !sorting.over && sorting.wide === el.box.clientWidth) return; show(); } else { view = view3 = null; colors(); colorBy(C.dye); fams(); wake(0); } }
   var seen = -1, api = {
     linesMs: 0, unpack: un, years: function (l) { if (axes) set(function () { pickAxes(chosen('what'), l.map(String)); }); }, open: function () { clearTimeout(restT); if (!root) build(); if (seen !== S.gver) { seen = S.gver; begin(); } else if (R) { if (!W) { seen = S.gver; begin(); } else if (laid) redraw(); } },
     changed: function () { if (S.tab === 'alike' && root) { clearTimeout(askAt); askAt = setTimeout(api.open, 120); } },
     left: function () { stopPlay(); spin = false; if (el.spin) turnWord(); clearTimeout(restT); restT = setTimeout(function () { if (S.tab !== 'alike') { stopWorker(); if (R && laid) { R = null; X = null; cur = {}; seen = -1; plates = null; line = null; } } }, 60000); },   /* a minute away: the worker and its tables go, and coming back compares again */
-    state: function () { return { ready: laid && !!R && !!X, n: R && R.n, on: R && R.on, ms: R && R.ms, laps: R && R.laps, turn: turn, done: doneTurn, linesMs: api.linesMs, lines: L.length, moving: !!raf, rounds: rounds, head: el.h && el.h.textContent, mode: mode, shown: X && X.ids.length + X.lone.length, zoom: cam.k, angle: mode === 'line' && line ? line.spun() : yaw, at: line && line.at(), every: !!line && line.isAll(), facts: line && line.facts(), names: (mode === 'line' && line ? line.names : plates || NamePlates()).tally, labels: (mode === 'line' && line ? line.names : plates || NamePlates()).shown().map(function (i) { return nm(i); }), focus: !!fam, filterMs: filterMs, order: cur.order, list: cur.list, choice: C }; },
-    dot: function (label) { dot = map.nodes.findIndex(function (x) { return x.label === label; }); pick = null; spot(); }, pair: function (a, b) { var ix = function (s) { return map.nodes.findIndex(function (x) { return x.label === s; }); }; dot = -1; if (mode === 'grid') { pick = [ix(a), ix(b)]; say(a + ' and ' + b); show(); } else pairUp([ix(a), ix(b)]); }, clearRounds: function () { rounds = []; }
+    state: function () { return { ready: laid && !!R && !!X, n: R && R.n, on: R && R.on, ms: R && R.ms, laps: R && R.laps, turn: turn, done: doneTurn, linesMs: api.linesMs, lines: L.length, moving: mode === 'grid' ? !!sorting && !sorting.over : !!raf, sorting: sorting && sorting.step, rounds: rounds, head: el.h && el.h.textContent, mode: mode, shown: X && X.ids.length + X.lone.length, zoom: cam.k, angle: mode === 'line' && line ? line.spun() : yaw, at: line && line.at(), every: !!line && line.isAll(), facts: line && line.facts(), names: (mode === 'line' && line ? line.names : plates || NamePlates()).tally, labels: (mode === 'line' && line ? line.names : plates || NamePlates()).shown().map(function (i) { return nm(i); }), focus: !!fam, filterMs: filterMs, order: cur.order, list: cur.list, choice: C }; },
+    dot: function (label) { dot = map.nodes.findIndex(function (x) { return x.label === label; }); pick = null; spot(); }, pair: function (a, b) { var ix = function (s) { return map.nodes.findIndex(function (x) { return x.label === s; }); }; dot = -1; if (mode === 'grid') { pick = [ix(a), ix(b)]; say(a + ' and ' + b); show(); } else pairUp([ix(a), ix(b)]); }, name: function (i) { return nm(i); }, clearRounds: function () { rounds = []; }, sortGrid: function (hold, each) { if (mode === 'grid' && sorting) sorting.again(hold, each); }
   };
   return api;
 })();

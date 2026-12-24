@@ -28,7 +28,7 @@ function h(tag, attrs, kids) {
     else if (k.indexOf('on') === 0 && typeof v === 'function') el.addEventListener(k.slice(2), v);
     else if (k === 'value') el.value = v;
     else if (k === 'checked' || k === 'disabled' || k === 'selected' || k === 'hidden' || k === 'open') { if (v) el[k] = true; }
-    else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+    else if (k === 'style' && typeof v === 'object') Object.keys(v).forEach(function (s) { if (s.charAt(0) === '-') el.style.setProperty(s, v[s]); else el.style[s] = v[s]; });
     else el.setAttribute(k, v === true ? '' : v);
   });
   (kids === undefined ? [] : Array.isArray(kids) ? kids : [kids]).forEach(function (c) {

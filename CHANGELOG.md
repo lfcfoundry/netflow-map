@@ -8,6 +8,9 @@ Tested one browser at a time in Firefox 158.0, ungoogled-chromium 156.0.8078.79 
 
 ## December 24
 
+- Alike tab (2026.12.24.1654): the Grid now arrives mixed up and sorts itself, rows first and then columns, so you see the blocks form. Its squares follow Color by, and the line under it says what a row, a column and a square are.
+- Alike tab (2026.12.24.1654): moving dots show that the comparing is running while you wait.
+- Our Senate tour explains the grid step by step, and shows moving dots wherever you wait.
 - Fixed (2026.12.24.1107): a name that starts with =, + or @ came back with an extra apostrophe after saving links or items as CSV and opening that file again.
 - Our Senate tour never shows an empty picture now: each scene stays up until the next one is drawn, then fades into it.
 - New in the Alike tab (2026.12.24.1047): Line up places every item along a line by a number, so the shape of the whole group shows at once. When the numbers come year by year, press Play and the dots slide from year to year, or press All years to see every year in one picture you can turn in 3D. Tap a dot to follow it.
