@@ -364,8 +364,9 @@ function applyTheme() {
 }
 /** Builds the picture again in the new light/dark colors if the theme was switched while the Map was hidden. */
 function freshTheme() { if (S.themeStale && S.scene && S.L && typeof makeScene === 'function') { S.themeStale = false; makeScene(false); return true; } S.themeStale = false; return false; }
-var TABS = ['data', 'nodes', 'map', 'charts', 'check', 'adv', 'export'], TAB_HOOKS = {};
+var TABS = ['data', 'nodes', 'map', 'charts', 'alike', 'check', 'adv', 'export'], TAB_HOOKS = {};
 function showTab(name) {
+  if (S.tab === 'alike' && name !== 'alike' && typeof ALIKE !== 'undefined') ALIKE.left();
   S.tab = name;
   TABS.forEach(function (t) { $('tab-' + t).hidden = t !== name; $('tabbtn-' + t).setAttribute('aria-selected', t === name ? 'true' : 'false'); });
   if (TAB_HOOKS[name]) TAB_HOOKS[name]();

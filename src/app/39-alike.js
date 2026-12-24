@@ -1,0 +1,383 @@
+/*!
+ * Netflow Map app, part 5c: the Alike tab. Which items are alike, by meaning, wording, names, values and numbers: a network (dots joined to their closest matches)
+ * and a grid (every pair at once), both driven by the same choices. The comparing runs in a worker (src/alike.js, src/alike-worker.js). Copyright (c) 2026 LFC Foundry. MIT License.
+ */
+var ALIKE = (function () {
+  var HUE_L = ['#2563d6', '#c2410c', '#1e7d32', '#9333a8', '#b3261e', '#0f766e', '#8a6100', '#475569'], HUE_D = ['#7fabff', '#ff9a5c', '#5fcf7f', '#d29bf0', '#ff8078', '#3fcdbd', '#e2b13c', '#a9b7cc'];
+  var LEVEL = ['Off', 'A little', 'Normal', 'A lot'], AMT = [0, .4, 1, 2.5], CUT = [.8, .9, .95, .98, .99], CUTS = ['very loose', 'loose', 'normal', 'strict', 'very strict'], LIMIT = 800, K = 60;
+  var SAY = { concepts: 'what the words mean', language: 'how the text is worded', nouns: 'things and names mentioned', features: 'values in common', facts: 'numbers that are close', links: 'linked to the same items' };
+  var root = null, el = {}, W = null, map = null, R = null, key = 0, C = null, mode = 'net', cur = {}, F = [], f = 0, zoom = null, pick = null, dot = -1, geo = null, X = null, L = [], keep = null, hueOf = null, HUE = HUE_L;
+  var heat = 0, raf = 0, view = null, cam = { k: 1, x: 0, y: 0 }, named = new Set(), before = null, want = null, busy = false, turn = 0, asked = null, rounds = [], restT = 0, askAt = 0, widths = new Map(), laid = false, doneTurn = 0;
+  var defaults = function () { return { w: {}, feat: null, fact: null, min: .95, per: 3 }; };
+  var cap1 = function (s) { s = String(s); return s.charAt(0).toUpperCase() + s.slice(1); }, short = function (k) { return String(k).replace(/ \(.*/, ''); }, bare = function (k) { return String(k).replace(/ \((%|\$|sq km)\)/, ''); };
+  var many = function () { return word('items'); }, one = function () { return word('item'); };
+  var join = function (l) { return l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1]; };
+  var isDate = function (k) { return map.dates.has(k); };
+  function big(v) { v = +v; return isNaN(v) ? '' : Math.abs(v) >= 1e9 ? +(v / 1e9).toPrecision(3) + ' billion' : Math.abs(v) >= 1e6 ? +(v / 1e6).toPrecision(3) + ' million' : (+v.toPrecision(Math.abs(v) < 100 ? 3 : 6)).toLocaleString('en-US'); }
+  function unit(k, v) { return isDate(k) ? new Date(+v).toISOString().slice(0, 10) : /\(%\)/.test(k) ? big(v) + '%' : /\(\$\)/.test(k) ? '$' + big(v) : /\(sq km\)/.test(k) ? big(v) + ' sq km' : /\byear\b/i.test(k) && Number.isInteger(+v) ? String(v) : big(v); }
+  var nm = function (i) { return map.nodes[i].label; }, P = function (i, j) { return cur.P[i * R.n + j]; };
+
+  /* ---------------------------------------------------------------- the data: up to LIMIT items, with what each column holds */
+  function gather() {
+    var g = S.dg || S.graph, all = g.nodes, lc = NFMLinkCols.pending(S.graph), deg = new Float64Array(all.length), pos = new Map(), pairs = [], i;
+    for (i = 0; i < all.length; i++) pos.set(all[i].id, i);
+    var see = function (a, b) { if (a === undefined || b === undefined || a === b) return; deg[a]++; deg[b]++; pairs.push(a, b); };
+    if (lc) S.graph.edges.length; S.graph.edges.forEach(function (e) { see(pos.get(e.from), pos.get(e.to)); });
+    var ids = all.map(function (_, q) { return q; }).filter(function (q) { return !all[q].ghost; });
+    if (ids.length > LIMIT) { ids.sort(function (a, b) { return deg[b] - deg[a] || a - b; }); ids = ids.slice(0, LIMIT).sort(function (a, b) { return a - b; }); }
+    var at = new Int32Array(all.length).fill(-1); ids.forEach(function (q, k) { at[q] = k; });
+    var links = []; for (i = 0; i < pairs.length; i += 2) if (at[pairs[i]] >= 0 && at[pairs[i + 1]] >= 0) links.push([at[pairs[i]], at[pairs[i + 1]]]);
+    var nodes = ids.map(function (q) { var x = all[q]; return { id: x.id, label: x.label === undefined || x.label === '' ? String(x.id) : String(x.label), group: x.group === undefined || x.group === null ? '' : String(x.group), attrs: {} }; });
+    var cols = [], dates = new Set(), prof = S.prof.nodes.filter(function (c) { return c.key !== 'label' && c.key !== 'valence'; });
+    prof.forEach(function (c) {
+      var k = c.name || c.key, vals = ids.map(function (q) { var x = all[q], v = x.attrs && own(x.attrs, c.key) ? x.attrs[c.key] : c.key === 'group' ? x.group : undefined; return v === null || v === '' ? undefined : v; });
+      if (cols.some(function (y) { return y[0] === k; })) return;
+      var full = vals.filter(function (v) { return v !== undefined; }); if (full.length < 2) return;
+      var num = c.kind === 'date' ? NFMColumns.dateMs : c.kind === 'number' ? function (v) { return NFMColumns.num(v); } : null;
+      if (num) {
+        vals = vals.map(function (v) { if (v === undefined) return v; var n = num(v); return n === n && n !== null ? n : undefined; }); full = vals.filter(function (v) { return v !== undefined; });
+        var uniq = new Set(full).size; if (uniq < 2) return;
+        if (c.kind === 'number' && /(^|[\s_.-])(id|key|index|row|zip|postal|phone|code|no)$/i.test(k) && full.every(Number.isInteger)) return;   /* a label written in digits, not an amount */
+        cols.push([k, 'fact']); if (c.kind === 'date') dates.add(k);
+      } else {
+        var len = 0, parts = 0, seen = new Map(); full.forEach(function (v) { var p = String(v).split(/[;|]/); len += String(v).length / p.length; parts += p.length; p.forEach(function (s) { s = s.trim().toLowerCase(); seen.set(s, (seen.get(s) || 0) + 1); }); });
+        if (len / full.length > 60) cols.push([k, 'text']);
+        else { var shared = false; seen.forEach(function (n) { if (n > 1) shared = true; }); if (!shared || seen.size === 1 && full.length === vals.length) return; cols.push([k, 'feature']); }   /* every value different, or all the same: nothing to compare by */
+      }
+      vals.forEach(function (v, q) { if (v !== undefined) nodes[q].attrs[k] = v; });
+    });
+    return { nodes: nodes, cols: cols, links: links, dates: dates, total: all.length, deg: Float64Array.from(ids, function (q) { return deg[q]; }), name: S.graph.name || 'Untitled' };
+  }
+
+  /* ---------------------------------------------------------------- the worker and its word lists, unpacked on first use */
+  function un(id) { var s = $(id).textContent, b = typeof Uint8Array.fromBase64 === 'function' ? Uint8Array.fromBase64(s) : Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer(); }
+  function begin() {
+    stopWorker(); key++; var my = key; map = gather(); R = null; busy = false; want = null; cur = {}; X = null; pick = null; dot = -1; zoom = null; keep = null; before = null; L = []; el.show.value = ''; laid = false;
+    var n = map.nodes.length; el.body.hidden = true; el.wait.hidden = false; el.wait.textContent = '';
+    if (n < 5) { el.wait.append(h('p', null, map.total ? 'Comparing needs at least 5 ' + many() + '. This map has ' + map.total + '.' : 'Bring in some data first, and this tab shows which ' + many() + ' are alike.'), h('button', { class: 'primary', onclick: function () { showTab('data'); } }, 'Go to Data')); return; }
+    var byLinks = map.links.length > 0 && map.cols.every(function (c) { return /^(group|label)$/i.test(c[0]) || c[0] === word('Group'); }); if (byLinks) map.cols = []; if (!byLinks && !map.cols.length) { el.wait.append(h('p', null, 'There is nothing to compare yet: the ' + many() + ' have no columns and no links.')); return; }
+    el.wait.append(h('p', null, 'Comparing every pair\u2026'));
+    startWorker(my, byLinks);
+  }
+  function startWorker(my, byLinks) {
+    /* both stand after the app in the page, so the app starts before the browser reads them */
+    (document.readyState === 'loading' ? new Promise(function (r) { document.addEventListener('DOMContentLoaded', r, { once: true }); }) : Promise.resolve()).then(function () { return Promise.all([un('nfm-alike-src'), un('nfm-words-src')]); }).then(function (r) {
+      if (my !== key) return; var code = new TextDecoder().decode(r[0]), len = new DataView(r[1]).getUint32(0, true), tab = JSON.parse(new TextDecoder().decode(new Uint8Array(r[1], 4, len))), vec = r[1].slice(4 + len), url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+      W = new Worker(url); URL.revokeObjectURL(url); W.onmessage = heard; W.onerror = function (e) { trouble(e.message); };
+      W.postMessage({ map: { nodes: map.nodes, cols: map.cols, links: byLinks ? map.links : null }, tab: tab, vec: vec, deg: map.deg, want: Math.max(2, Math.min(8, Math.round(Math.sqrt(map.nodes.length / 2)))), key: my }, [vec]);
+    }).catch(function (e) { if (my === key) trouble(e && e.message); });
+  }
+  function stopWorker() { if (W) { W.terminate(); W = null; } }
+  function trouble(why) { stopWorker(); if (window.NFMReport && NFMReport.error) try { NFMReport.error(new Error('alike: ' + why)); } catch (e) { /* only a note */ } el.body.hidden = true; el.wait.hidden = false; el.wait.textContent = ''; el.wait.append(h('p', null, 'The comparing stopped with an error, so there is nothing to show.'), h('button', { onclick: begin }, 'Try again')); }
+  function post(m) { m.key = key; if (W) W.postMessage(m); }
+  function heard(e) {
+    var d = e.data; if (d.key !== key) return; if (d.bad) { trouble(d.bad); return; }
+    if (d.n) { R = d; map.group = map.cols.some(function (c) { return c[0].toLowerCase() === 'group'; }) ? 'Group' : word('Group'); ready(); return; }
+    if (d.why) { if (asked && pick && asked[0] === d.i && asked[1] === d.j) card(d); return; }
+    if (d.P) { busy = false; if (want) { send(); return; } cur.P = d.P; api.linesMs = performance.now() - d.t; relink(true); panel(); if (mode === 'net') { if (dot >= 0) spot(); else head(); } return; }
+    if (d.list && d.go === turn) { settle(d); if (mode === 'grid') show(); else { fams(); wake(0); } doneTurn = d.go; }
+  }
+  function send() { busy = true; post(want); want = null; }
+
+  /* ---------------------------------------------------------------- the reader's choice, kept with the map's view settings */
+  function lvl(k) { return C.w[k] === undefined ? 2 : C.w[k]; }
+  function colsOf(k) { return k === 'features' ? R.feat : k === 'facts' ? R.fact : null; }
+  function pickedOf(k) { var a = colsOf(k); return a && ((k === 'features' ? C.feat : C.fact) || a); }
+  function used() { return R.on.filter(function (k) { return lvl(k) > 0; }); }
+  function by() {
+    var u = used(); if (!u.length) return '';
+    if (u.length === R.on.length && u.length > 1 && u.every(function (k) { return lvl(k) === lvl(u[0]) && (!colsOf(k) || pickedOf(k).length === colsOf(k).length); })) return 'everything';
+    var l = []; u.forEach(function (k) { var a = colsOf(k), p = pickedOf(k); if (a && (p.length < a.length && p.length <= 3 || a.length === 1 && u.length === 1)) p.forEach(function (x) { l.push(short(x).toLowerCase()); }); else l.push(k); });
+    return join(l) + (l.length === 1 ? ' only' : '');
+  }
+  function onlyName(k) { var a = colsOf(k); return (a && a.length === 1 ? short(a[0]).toLowerCase() : k) + ' only'; }
+  function store() { S.V.alike = { mode: mode, w: C.w, feat: C.feat, fact: C.fact, min: C.min, per: C.per }; saveView(); }
+  function recall() {   /* saved text can say anything: take only what fits this map */
+    var v = S.V && S.V.alike, c = defaults(); if (!isPlain(v)) { C = c; return; }
+    if (v.mode === 'grid' || v.mode === 'net') mode = v.mode;
+    if (isPlain(v.w)) R.on.forEach(function (k) { if (own(v.w, k) && [0, 1, 2, 3].indexOf(v.w[k]) >= 0) c.w[k] = v.w[k]; });
+    [['feat', R.feat], ['fact', R.fact]].forEach(function (q) { if (Array.isArray(v[q[0]])) { var l = v[q[0]].filter(function (x) { return q[1].indexOf(x) >= 0; }); if (l.length && l.length < q[1].length) c[q[0]] = l; } });
+    if (CUT.indexOf(v.min) >= 0) c.min = v.min; if ([1, 2, 3, 4, 5, 6].indexOf(v.per) >= 0) c.per = v.per; C = c;
+  }
+  function set(fn, quiet) { before = quiet ? null : cur.P; fn(); pick = null; dot = -1; zoom = null; store(); panel(); ask(); }
+  function only(k, col) { return function () { C.w = {}; R.on.forEach(function (x) { C.w[x] = x === k ? 2 : 0; }); C.feat = C.fact = null; if (col && colsOf(k).length > 1) C[k === 'features' ? 'feat' : 'fact'] = [col]; }; }
+  function every() { C.w = {}; C.feat = C.fact = null; }
+  function ask() {   /* works it out again in the background; only the newest choice counts */
+    var u = used(), w = {}; if (!u.length) { L = []; X.deg.fill(0); counts(); wake(0); say('Nothing is turned on, so nothing is joined. Turn one on.'); return; }
+    R.on.forEach(function (k) { w[k] = AMT[lvl(k)]; });
+    want = { go: ++turn, t: performance.now(), pick: { w: w, feat: C.feat, fact: C.fact }, only: u.length === 1 && colsOf(u[0]) && pickedOf(u[0]).length < colsOf(u[0]).length ? pickedOf(u[0]) : null }; if (!busy) send();
+  }
+
+  /* ---------------------------------------------------------------- families: a number and a color that stay with most of their members */
+  function settle(d) {
+    var old = cur.full && cur.full.list;
+    if (old) {
+      var all = [], taken = new Set(), done = new Set(); d.list.forEach(function (g, a) { old.forEach(function (o) { var s = new Set(o.items), c = g.items.filter(function (i) { return s.has(i); }).length; if (c) all.push([c / Math.sqrt(g.items.length * o.items.length), a, o.hue]); }); });
+      all.sort(function (x, y) { return y[0] - x[0]; }); all.forEach(function (q) { if (!done.has(q[1]) && !taken.has(q[2])) { done.add(q[1]); taken.add(q[2]); d.list[q[1]].hue = q[2]; } });
+      d.list.forEach(function (g) { if (g.hue === undefined) { var x = 0; while (taken.has(x)) x++; g.hue = x; taken.add(x); } });
+    } else d.list.forEach(function (g, k) { g.hue = k; });
+    cur.full = { order: d.order, list: d.list }; sift();
+  }
+  function sift() {
+    var a = cur.full; if (!a) return; cur.order = a.order.filter(function (i) { return !keep || keep[i]; });
+    cur.list = a.list.map(function (g) { return Object.assign({}, g, { items: g.items.filter(function (i) { return !keep || keep[i]; }) }); }).filter(function (g) { return g.items.length; });
+    cur.list.forEach(function (g) { if (g.items.indexOf(g.star) < 0) g.star = g.items[0]; }); a.list.forEach(function (g) { g.items.forEach(function (i) { hueOf[i] = g.hue; }); });
+  }
+  function hue(k) { return HUE[k % HUE.length]; }
+  function groupWords(g) {
+    if (R.on[0] === 'links') return 'Linked to the same ' + many();
+    var rg = g.traits.filter(function (t) { return t.kind === 'range'; }), out = [];
+    if (rg.length) return rg.map(function (t) { return cap1(bare(t.col)) + ': ' + unit(t.col, t.lo) + (t.lo === t.hi ? '' : ' to ' + unit(t.col, t.hi)); }).join('; ');
+    var take = function (low) { g.traits.some(function (t) { var s = t.kind === 'fact' ? (t.high ? (isDate(t.col) ? 'late ' : 'high ') : isDate(t.col) ? 'early ' : 'low ') + short(t.col).toLowerCase() : String(t.value); if (t.kind === 'fact' ? t.lift < .3 : low ? t.lift < .1 : t.lift < .25 || t.in < .5) return false; if (out.indexOf(s) < 0) out.push(s); return out.length === 3; }); };
+    take(false); if (out.length) return (g.items.length > 1 ? 'Most have ' : 'Has ') + out.join(', '); take(true); return out.length ? (g.items.length > 1 ? 'Many have ' : 'Has ') + out.join(', ') : 'A mixed group';
+  }
+
+  /* ---------------------------------------------------------------- one plain finding at the top */
+  function say(t) { el.h.textContent = t; }
+  function best(Q, i) { var b = -1, k = -1, n = R.n; for (var j = 0; j < n; j++) if (j !== i && (!keep || keep[j]) && Q[i * n + j] > b) { b = Q[i * n + j]; k = j; } return k; }
+  function head() {   /* whose closest match changed the most, among matches that are drawn */
+    var Q = cur.P, n = R.n, w = by(), t = '', d = map.deg, g = [0];
+    if (before) { for (var i = 0; i < n; i++) { if (keep && !keep[i]) continue; var a = best(before, i), b = best(Q, i); if (a < 0 || b < 0 || a === b || Q[i * n + b] < C.min) continue; var s = (Q[i * n + b] - Math.max(0, Q[i * n + a])) * Math.log(2 + d[i]) * Math.log(2 + d[b]) * Math.log(2 + d[a]); if (s > g[0]) g = [s, i, a, b]; } if (g[0] > 0) t = nm(g[1]) + ' is now closest to ' + nm(g[3]) + ', not ' + nm(g[2]) + '.'; }
+    var each = 'ach ' + one() + ' is joined to the ' + (C.per > 1 ? C.per + ' it is' : 'one it is') + ' most like.';
+    say(!L.length ? 'No two ' + many() + ' are this alike. Loosen \u201cHow alike to be joined\u201d.' : C.min > .95 && !t ? 'Only very alike ' + many() + ' are joined.' : (w === 'everything' || R.on[0] === 'links') && !t ? 'E' + each.replace('most like', R.on[0] === 'links' ? 'most like by shared links' : 'most like') : 'Comparing ' + w + ': ' + (t || 'e' + each));
+  }
+  function findings() {
+    var n = R.n, A = R.P.all, pairs = [], link = new Set(), i, j, all = function (k) { return function () { return k; }; }; F = [];
+    for (i = 0; i < n; i++) for (j = i + 1; j < n; j++) if (A[i * n + j] > .9) pairs.push([A[i * n + j], i, j]); pairs.sort(function (a, b) { return b[0] - a[0]; });
+    map.links.forEach(function (l) { link.add(Math.min(l[0], l[1]) * n + Math.max(l[0], l[1])); });
+    F.push({ t: function () { return 'The ' + nfmt(cur.order.length) + ' ' + many() + ' fall into ' + cur.list.length + (cur.list.length === 1 ? ' family.' : ' families.'); } });
+    if (pairs[0]) F.push({ t: all(nm(pairs[0][1]) + ' and ' + nm(pairs[0][2]) + ' are the most alike of all.'), p: pairs[0] });
+    var far = pairs.find(function (p) { var a = map.nodes[p[1]].group, b = map.nodes[p[2]].group; return a && b && a !== b; }); if (far) F.push({ t: all(nm(far[1]) + ' and ' + nm(far[2]) + ' are the most alike pair from different groups.'), p: far });
+    var no = link.size ? pairs.find(function (p) { return p !== pairs[0] && p !== far && !link.has(p[1] * n + p[2]); }) : null; if (no) F.push({ t: all(nm(no[1]) + ' and ' + nm(no[2]) + ' are very alike, yet nothing links them on the map.'), p: no });
+    if (R.on.indexOf('language') >= 0 && R.on.length > 1) { var Q = R.P.language, w = [-1]; pairs.forEach(function (p) { var v = Q[p[1] * n + p[2]]; if (v > w[0]) w = [v, p[1], p[2]]; }); if (w[0] > 0) F.push({ t: all(nm(w[1]) + ' and ' + nm(w[2]) + ' are described in the most similar words.'), p: w, lens: 'language' }); }
+    var odd = [2]; for (i = 0; i < n; i++) { var b = -1, k = 0; for (j = 0; j < n; j++) if (j !== i && A[i * n + j] > b) { b = A[i * n + j]; k = j; } if (b < odd[0]) odd = [b, i, k]; } if (odd[0] < .95) F.push({ t: all(nm(odd[1]) + ' is the odd one out: its closest match is only ' + nm(odd[2]) + '.'), p: odd });
+  }
+  function find(k, stay) {
+    f = k; var x = F[k]; zoom = null; if (!stay) { var l = x.lens || 'all', w = l === 'all' ? (R.on.length > 1 ? 'everything' : R.on[0] + ' only') : l + ' only'; if (by() !== w) set(l === 'all' ? every : only(l)); }
+    pick = x.p ? [x.p[1], x.p[2]] : null; say(x.t()); el.pos.textContent = (k + 1) + ' of ' + F.length; show();
+  }
+
+  /* ---------------------------------------------------------------- the network */
+  function relink(move) {
+    var n = R.n, was = X.deg.slice(), i; L = AlikeLines(cur.P, n, C.per, C.min, keep); X.deg.fill(0); L.forEach(function (l) { X.deg[l[0]]++; X.deg[l[1]]++; });
+    for (i = 0; i < n; i++) if (X.deg[i] && !was[i]) { var x = 0, y = 0, m = 0; near(i).forEach(function (_, j) { if (was[j]) { x += X.xy[j * 2]; y += X.xy[j * 2 + 1]; m++; } }); if (m) { X.xy[i * 2] = x / m + (i % 7 - 3) * 6; X.xy[i * 2 + 1] = y / m + (i % 5 - 2) * 6; } }
+    wire(); if (move) wake(1); counts();
+  }
+  function counts() {
+    var n = keep ? keep.reduce(function (a, b) { return a + b; }, 0) : R.n, lone = 0; for (var i = 0; i < R.n; i++) if ((!keep || keep[i]) && !X.deg[i]) lone++;
+    el.count.textContent = nfmt(L.length) + ' lines join ' + nfmt(n - lone) + ' of ' + nfmt(n) + ' ' + many() + '.' + (lone ? ' The ' + (lone === 1 ? 'other one is' : 'other ' + nfmt(lone) + ' are') + ' not this alike to any.' : '') + (map.total > R.n ? ' Compared: the ' + nfmt(R.n) + ' with the most links, of ' + nfmt(map.total) + '.' : '');
+  }
+  function near(i) { var s = new Map(); L.forEach(function (l) { if (l[0] === i) s.set(l[1], l[2]); else if (l[1] === i) s.set(l[0], l[2]); }); return s; }
+  function wire() { X.ids = []; X.lone = []; for (var i = 0; i < R.n; i++) if (!keep || keep[i]) { if (X.deg[i]) { X.at[i] = X.ids.length; X.ids.push(i); } else X.lone.push(i); } X.lone.sort(function (a, b) { return map.deg[b] - map.deg[a]; }); X.pairs = new Int32Array(L.length * 2); L.forEach(function (l, k) { X.pairs[k * 2] = X.at[l[0]]; X.pairs[k * 2 + 1] = X.at[l[1]]; }); X.sub = new Float64Array(X.ids.length * 2); }
+  /* Places: the engine's own Force rounds, a gentle one at a time from where the dots already are, so a change glides. */
+  function round(hot) {
+    var l = X.ids, m = l.length, pull = 1 - .012 * Math.min(1, hot * 2), a; if (!m) return;
+    for (a = 0; a < m; a++) { X.sub[a * 2] = X.xy[l[a] * 2]; X.sub[a * 2 + 1] = X.xy[l[a] * 2 + 1]; X.m[a] = 1; }
+    getEngine().forceSim(X.sub, m, 2, X.pairs, X.m, 1, K, X.rnd, hot, hot);
+    for (a = 0; a < m; a++) { X.xy[l[a] * 2] = X.sub[a * 2] * pull; X.xy[l[a] * 2 + 1] = X.sub[a * 2 + 1] * pull; }
+  }
+  function place(then) {   /* the first layout, worked out in short turns so the page stays responsive */
+    var n = R.n, s = 11; X = { t: new Float32Array(n), xy: new Float64Array(n * 2), at: new Int32Array(n), m: new Float64Array(n), sub: null, deg: new Int32Array(n), ids: [], lone: [], pairs: null, sx: new Float32Array(n), sy: new Float32Array(n), rnd: function () { s = s * 16807 % 2147483647; return s / 2147483647; } };
+    cur.order.forEach(function (i, q) { var a = q / n * 6.2832, r = K * Math.sqrt(n / 171) * (4 + 2 * (q % 3)); X.xy[i * 2] = r * Math.cos(a); X.xy[i * 2 + 1] = r * Math.sin(a); });
+    relink(false); var turns = n > 400 ? 160 : 260, q = 0, my = key; (function some() { if (my !== key || !X) return; var t = performance.now(); while (q < turns && performance.now() - t < 7) round(1.2 * Math.pow(.02, q++ / turns)); if (q < turns) setTimeout(some, 0); else then(); })();
+  }
+  function wake(t) { heat = Math.max(heat, t); if (mode === 'net' && !raf && S.tab === 'alike' && X) raf = requestAnimationFrame(tick); }
+  function tick() {
+    raf = 0; if (mode !== 'net' || S.tab !== 'alike' || !X) return; var t = performance.now();
+    if (heat > .004) { round(.55 * heat); if (performance.now() - t < 4) round(.55 * heat); heat *= .955; } else heat = 0;   /* a second round only when the first was quick */
+    var moving = paint(); rounds.push(performance.now() - t); if (rounds.length > 600) rounds.shift(); if (heat || moving) raf = requestAnimationFrame(tick);
+  }
+  function width(c, s, font) { var k = font + s, w = widths.get(k); if (w === undefined) { c.font = font; widths.set(k, w = c.measureText(s).width); if (widths.size > 6000) widths.clear(); } return w; }
+  /* A name is drawn once, with its outline, into a small picture that later frames copy: writing outlined text every frame was the slowest part of a moving network. */
+  var names = new Map();
+  function sprite(font, text, w, z, ink, bg, soft, dpr) {
+    var k = font + '|' + ink + bg + dpr + '|' + text, s = names.get(k); if (s) return s;
+    if (names.size > 1500) names.clear(); s = document.createElement('canvas'); s.width = Math.ceil((w + 8) * dpr); s.height = Math.ceil(z * 2 * dpr);
+    var c = s.getContext('2d'); c.scale(dpr, dpr); c.font = font; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 3.5; c.strokeStyle = bg; c.strokeText(text, 4, z); c.fillStyle = ink; c.globalAlpha = soft; c.fillText(text, 4, z); names.set(k, s); return s;
+  }
+  function sizeOf() { var phone = innerWidth <= 820, w = el.nbox.clientWidth, H = root.clientHeight; return { phone: phone, w: w, h: phone ? Math.round(Math.min(H * .56, w * 1.05)) : Math.max(380, H - 160) }; }
+  function fit(cv, w, h2) { var d = Math.max(1, window.devicePixelRatio || 1), a = Math.round(w * d), b = Math.round(h2 * d); if (cv.width !== a || cv.height !== b) { cv.style.width = w + 'px'; cv.style.height = h2 + 'px'; cv.width = a; cv.height = b; return true; } return false; }
+  function colors() { var s = getComputedStyle(document.documentElement), g = function (k) { return s.getPropertyValue(k).trim(); }; var dark = themeName() === 'dark'; HUE = dark ? HUE_D : HUE_L; return { fg: g('--fg'), bg: g('--bg'), muted: g('--muted'), cell: dark ? '#e8ebf2' : '#1d2330', on: dark ? '#0d1220' : '#fff' }; }
+  function paint() {
+    var z = sizeOf(), phone = z.phone, w = z.w, h2 = z.h, cv = el.net, dpr = Math.max(1, window.devicePixelRatio || 1), c = cv.getContext('2d'), co = colors(), n = R.n, moving = false, i, q; if (w < 40) return false;
+    if (fit(cv, w, h2)) view = null;
+    /* the row of items that are not this alike to any */
+    var fam = 'px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif', fs = phone ? 11 : 12.5, sf = fs + fam, slot = new Map(), strip = 0, more = null, lead = 'Not this alike to any:'; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h2);
+    if (X.lone.length) {
+      var lines = [[]], x0 = width(c, lead, sf) + 18, left = 0, rowsMax = phone ? 2 : 3;
+      X.lone.forEach(function (i) { if (left) { left++; return; } var wd = width(c, nm(i), sf) + 24; if (x0 + wd > w - 60 && lines[lines.length - 1].length) { if (lines.length === rowsMax) { left = 1; return; } lines.push([]); x0 = 6; } lines[lines.length - 1].push([i, x0 + 5]); x0 += wd; });
+      strip = lines.length * (fs + 9) + 8; lines.forEach(function (l, r) { l.forEach(function (s) { slot.set(s[0], [s[1], h2 - strip + 14 + r * (fs + 9)]); }); }); if (left) more = ['+' + left + ' more', x0 + 2, h2 - strip + 14 + (lines.length - 1) * (fs + 9)];
+    }
+    var ids = X.ids, m = ids.length, x1 = Infinity, x2 = -Infinity, y1 = Infinity, y2 = -Infinity, H = h2 - strip, px = phone ? 26 : 58, py = phone ? 16 : 24;
+    for (q = 0; q < m; q++) { var vx = X.xy[ids[q] * 2], vy = X.xy[ids[q] * 2 + 1]; if (vx < x1) x1 = vx; if (vx > x2) x2 = vx; if (vy < y1) y1 = vy; if (vy > y2) y2 = vy; } if (!m) x1 = x2 = y1 = y2 = 0;
+    var kx = Math.min(4, (w - 2 * px) / Math.max(1, x2 - x1)), ky = Math.min(4, (H - 2 * py) / Math.max(1, y2 - y1)), to = [Math.min(kx, ky * 1.35), Math.min(ky, kx * 1.35), (x1 + x2) / 2, (y1 + y2) / 2];
+    if (!view) view = to; else view = view.map(function (v, r) { var e = to[r] - v; if (Math.abs(e) > (r < 2 ? 1e-3 : .3)) moving = true; return v + e * .16; });
+    var k0 = cam.k, all = ids.concat(X.lone), f0 = pick ? pick[0] : dot, N = pick ? new Map([[pick[1], 1]]) : f0 >= 0 ? near(f0) : null, sx = X.sx, sy = X.sy; sx.fill(-99); sy.fill(-99);
+    for (q = 0; q < all.length; q++) { i = all[q]; var s = slot.get(i), go = X.deg[i] ? 0 : 1; if (Math.abs(go - X.t[i]) > .004) { X.t[i] += (go - X.t[i]) * .12; moving = true; } else X.t[i] = go; if (go && (!s || cam.k > 1)) continue; var a = ((X.xy[i * 2] - view[2]) * view[0]) * k0 + w / 2 + cam.x, b = ((X.xy[i * 2 + 1] - view[3]) * view[1]) * k0 + H / 2 + cam.y, u = X.t[i]; sx[i] = s ? a + (s[0] - a) * u : a; sy[i] = s ? b + (s[1] - b) * u : b; }
+    if (strip && !N && cam.k === 1) { c.font = sf; c.textBaseline = 'middle'; c.textAlign = 'left'; c.fillStyle = co.muted; c.fillText(lead, 4, h2 - strip + 14); if (more) c.fillText(more[0], more[1], more[2]); }
+    var few = Math.sqrt(Math.min(1, 200 / Math.max(1, m))), r0 = (phone ? 3.4 : 4.6) * Math.max(.6, few) * Math.min(1.6, Math.sqrt(k0)), rad = function (i) { return r0 + Math.min(phone ? 3 : 5, Math.sqrt(X.deg[i]) * (phone ? .7 : 1.1) * few); }, lit = function (i) { return !N || i === f0 || N.has(i); };
+    /* lines, gathered by look so the pen changes rarely, but each stroked by itself: one long path of many lines took WebKitGTK 28 ms a frame instead of 19 */
+    var bins = new Map(); L.forEach(function (l) { var on = N && (l[0] === f0 && N.has(l[1]) || l[1] === f0 && N.has(l[0])), s = Math.round(4 * Math.max(0, (l[2] - C.min) / (1 - C.min))), k = (on ? 'a' : s) + '|' + (hueOf[l[0]] === hueOf[l[1]] ? hueOf[l[0]] : 'x'), p = bins.get(k); if (!p) bins.set(k, p = { on: on, s: s / 4, c: hueOf[l[0]] === hueOf[l[1]] ? hue(hueOf[l[0]]) : co.fg, l: [] }); p.l.push(l); });
+    bins.forEach(function (p) { c.globalAlpha = N ? p.on ? .95 : .07 : .22 + .4 * p.s; c.strokeStyle = p.c; c.lineWidth = p.on ? 2.6 : (.7 + 1.5 * p.s) * Math.max(.6, few); p.l.forEach(function (l) { c.beginPath(); c.moveTo(sx[l[0]], sy[l[0]]); c.lineTo(sx[l[1]], sy[l[1]]); c.stroke(); }); });
+    if (pick && !L.some(function (l) { return l[0] === Math.min(pick[0], pick[1]) && l[1] === Math.max(pick[0], pick[1]); })) { c.globalAlpha = .9; c.strokeStyle = co.fg; c.lineWidth = 2; c.setLineDash([5, 5]); c.beginPath(); c.moveTo(sx[pick[0]], sy[pick[0]]); c.lineTo(sx[pick[1]], sy[pick[1]]); c.stroke(); c.setLineDash([]); }
+    for (q = 0; q < all.length; q++) { i = all[q]; if (sx[i] < -50) continue; c.globalAlpha = lit(i) ? 1 : .16; c.fillStyle = hue(hueOf[i]); c.beginPath(); c.arc(sx[i], sy[i], rad(i), 0, 7); c.fill(); c.lineWidth = i === f0 ? 2.5 : 1.2; c.strokeStyle = i === f0 ? co.fg : co.bg; c.stroke(); }
+    /* names: the few that matter first, then as many as fit without touching; a coarse grid keeps the touching test short */
+    var stars = new Set(cur.list.map(function (g) { return g.star; })), cell = 40, grid = new Map(), put = new Set(), addBox = function (b) { for (var gx = Math.floor(b[0] / cell); gx <= Math.floor(b[2] / cell); gx++) for (var gy = Math.floor(b[1] / cell); gy <= Math.floor(b[3] / cell); gy++) { var k = gx * 4096 + gy, l = grid.get(k); if (!l) grid.set(k, l = []); l.push(b); } };
+    var touches = function (b, i, p) { for (var gx = Math.floor(b[0] / cell); gx <= Math.floor(b[2] / cell); gx++) for (var gy = Math.floor(b[1] / cell); gy <= Math.floor(b[3] / cell); gy++) { var l = grid.get(gx * 4096 + gy); if (l) for (var z = 0; z < l.length; z++) { var o = l[z]; if (o[4] !== i && b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1] && (p < 1e3 || o[4] < 0 || lit(o[4]))) return true; } } return false; };
+    all.forEach(function (i) { if (sx[i] > -50) addBox([sx[i] - rad(i), sy[i] - rad(i), sx[i] + rad(i), sy[i] + rad(i), i]); });
+    var order = all.filter(function (i) { return sx[i] > -50 && lit(i); }).map(function (i) { return [i === f0 || pick && i === pick[1] ? 9e3 : N ? 1e3 + N.get(i) : !X.deg[i] ? 400 : stars.has(i) ? 500 : X.deg[i] + (named.has(i) ? 6 : 0) + Math.log(1 + map.deg[i]), i]; }).sort(function (a, b) { return b[0] - a[0]; });
+    c.textBaseline = 'middle'; c.textAlign = 'left'; c.lineJoin = 'round';
+    order.forEach(function (o) {
+      var p = o[0], i = o[1], bigOne = p >= 500, z = phone ? bigOne ? 13.5 : 11 : bigOne ? 16 : 12.5, ft = (bigOne ? '700 ' : '') + z + fam, name = nm(i); if (name.length > 40) name = name.slice(0, 38) + '\u2026'; var tw = width(c, name, ft), r = rad(i) + 3, x = sx[i], y = sy[i], spots = p === 400 ? [[x + r, y]] : [[x + r, y], [x - r - tw, y], [x - tw / 2, y - r - z * .55], [x - tw / 2, y + r + z * .55]];
+      for (var t = 0; t < spots.length; t++) { var lx = spots[t][0], ly = spots[t][1], b = [lx - 1, ly - z * .55, lx + tw + 1, ly + z * .55, -1]; if (b[0] < 0 || b[2] > w || b[1] < 0 || b[3] > h2) continue; if (p !== 400 && touches(b, i, p)) continue; addBox(b); put.add(i); var sp = sprite(ft, name, tw, z, p === 500 ? hue(hueOf[i]) : co.fg, co.bg, bigOne ? 1 : .82, dpr); c.globalAlpha = 1; c.drawImage(sp, Math.round((lx - 4) * dpr) / dpr, Math.round((ly - z) * dpr) / dpr, sp.width / dpr, sp.height / dpr); break; }
+    });
+    c.globalAlpha = 1; named = put; cv.setAttribute('aria-label', el.h.textContent + ' ' + el.count.textContent); return moving;
+  }
+  function pairUp(p) { pick = p; say(nm(p[0]) + ' and ' + nm(p[1])); side(); asked = p; post({ i: p[0], j: p[1] }); wake(0); }
+  function mates() { return Array.from(near(dot)).sort(function (a, b) { return b[1] - a[1]; }); }
+  function spot() { var l = mates(), w = by(); say(l.length ? nm(dot) + ' is most like ' + nm(l[0][0]) + (w === 'everything' ? '' : ', comparing ' + w) + '.' : nm(dot) + ' is not this alike to any other ' + one() + '.'); side(); wake(0); }
+  function back() { if (pick && dot >= 0) { pick = null; spot(); } else { pick = null; dot = -1; before = null; head(); side(); wake(0); } }
+  function side() {
+    var net = mode === 'net', l; el.spot.hidden = !(net && dot >= 0 && !pick); el.card.hidden = el.why.hidden = !pick; el.fams.hidden = !!pick || dot >= 0;
+    if (!el.spot.hidden) { l = mates(); mount(el.spot, [h('h3', null, l.length ? 'Closest to ' + nm(dot) : nm(dot))].concat(l.map(function (q) { return h('button', { class: 'mate', onclick: function () { pairUp([dot, q[0]]); } }, [h('i', { style: { background: hue(hueOf[q[0]]) } }), h('span', null, nm(q[0])), h('small', null, 'See why \u203a')]); })).concat([h('button', { onclick: function () { var id = map.nodes[dot].id; showTab('map'); setSel([id]); } }, 'Show ' + nm(dot) + ' on the map')])); }
+    if (net) { mount(el.hint2, pick || dot >= 0 ? h('button', { onclick: back }, '\u2039 Back to all') : h('span', null, T('Click', 'Tap') + ' a dot for its closest matches, or a line to see why two are alike.' + T(' Scroll to zoom, drag to move.', ' Pinch to zoom.'))); if (!pick && dot < 0) fams(); }
+  }
+
+  /* ---------------------------------------------------------------- the choices */
+  function panel() {
+    var kids = el.rows.children, i;
+    for (i = 0; i < kids.length; i++) {
+      var d = kids[i], k = d.dataset.k, v = lvl(k), a = colsOf(k); d.classList.toggle('off', !v); d.querySelector('[type=checkbox]').checked = v > 0; d.querySelector('[type=range]').value = v; d.querySelector('output').textContent = LEVEL[v];
+      if (a && a.length > 1) { var p = k === 'features' ? C.feat : C.fact; d.querySelector('summary').textContent = p ? 'Only ' + join(p.slice(0, 3).map(function (x) { return short(x).toLowerCase(); })) + (p.length > 3 ? ' and ' + (p.length - 3) + ' more' : '') : a.length === 2 ? 'Both columns. Pick one' : 'All ' + a.length + ' columns. Pick some'; d.querySelectorAll('.chips button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.c ? !!p && p.indexOf(b.dataset.c) >= 0 : !p)); }); }
+    }
+    el.min.value = CUT.indexOf(C.min); el.minv.textContent = CUTS[CUT.indexOf(C.min)]; el.per.value = C.per; el.perv.textContent = 'up to ' + C.per + ' each';
+    var now = by(); [el.quick, el.lens].forEach(function (q) { q.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.on === now)); }); });
+  }
+  function fillPanel() {
+    clear(el.rows); R.on.forEach(function (k) {
+      var a = colsOf(k), fk = k === 'features' ? 'feat' : 'fact', row = h('div', { class: 'cmp', 'data-k': k }, [
+        h('label', null, [h('input', { type: 'checkbox', onchange: function (e) { var on = e.target.checked; set(function () { C.w[k] = on ? 2 : 0; }); } }), h('span', null, [h('b', null, cap1(k)), h('small', null, SAY[k])])]),
+        h('div', { class: 'amt' }, [h('input', { type: 'range', min: 0, max: 3, step: 1, 'aria-label': 'How much ' + k + ' count', oninput: function (e) { var v = +e.target.value; if (v !== lvl(k)) set(function () { C.w[k] = v; }); } }), h('output')])]);
+      if (a && a.length > 1) row.append(h('details', null, [h('summary'), h('div', { class: 'chips' }, [''].concat(a).map(function (col) { return h('button', { 'data-c': col, onclick: function () { set(function () { if (!col) C[fk] = null; else { var now = C[fk] || []; now = now.indexOf(col) >= 0 ? now.filter(function (x) { return x !== col; }) : now.concat([col]); C[fk] = !now.length || now.length === a.length ? null : now; if (!lvl(k)) C.w[k] = 2; } }); } }, col ? short(col) : 'All'); }))]));
+      el.rows.append(row);
+    });
+    var quick = []; if (R.on.length > 1) quick.push(['Everything', every, 'everything']);
+    R.feat.slice().sort(function (a, b) { return coverage(b) - coverage(a); }).slice(0, 3).forEach(function (c) { if (R.on.length > 1 || R.feat.length > 1) quick.push([short(c), only('features', c), short(c).toLowerCase() + ' only']); }); R.fact.slice(0, 5 - Math.min(3, R.feat.length)).forEach(function (c) { if (R.on.length > 1 || R.fact.length > 1) quick.push([short(c), only('facts', c), short(c).toLowerCase() + ' only']); });
+    mount(el.quick, quick.map(function (q) { return h('button', { 'data-on': q[2], onclick: function () { set(q[1]); } }, q[0]); }));
+    mount(el.lens, R.on.length < 2 ? [] : [h('span', { class: 'muted' }, 'Compare by')].concat(['all'].concat(R.on).map(function (k) { return h('button', { 'data-on': k === 'all' ? 'everything' : onlyName(k), onclick: function () { set(k === 'all' ? every : only(k)); say(F[0].t()); } }, k === 'all' ? 'Everything' : cap1(k)); })));
+    var n = R.n, s = el.show, groups = [[map.group, null]].concat(R.feat.map(function (c) { return [c, c]; })); clear(s); s.append(opt('', 'All ' + nfmt(n) + ' ' + many()));
+    groups.forEach(function (g) { var m = new Map(), i; for (i = 0; i < n; i++) (g[1] === null ? [map.nodes[i].group] : R.parts[i][g[1]] || []).forEach(function (v) { if (v) m.set(v, (m.get(v) || 0) + 1); }); var l = Array.from(m).filter(function (x) { return x[1] >= 5 && x[1] < n; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 12); if (l.length && !(g[1] && g[1].toLowerCase() === 'group')) s.append(h('optgroup', { label: g[0] }, l.map(function (x) { return opt(JSON.stringify([g[1], x[0]]), cap1(x[0]) + ' (' + x[1] + ')'); }))); });
+    el.showbox.hidden = s.children.length < 2;
+  }
+  function coverage(c) { var m = new Map(), t = 0; for (var i = 0; i < R.n; i++) (R.parts[i][c] || []).forEach(function (v) { m.set(v, (m.get(v) || 0) + 1); }); m.forEach(function (x) { if (x > 1 && x < R.n) t += x; }); return Math.min(t, R.n * 3) * Math.min(1, m.size / 6); }
+  function showOnly(v) {
+    keep = v ? Uint8Array.from({ length: R.n }, function (_, i) { return +(v[0] !== null ? (R.parts[i][v[0]] || []).indexOf(v[1]) >= 0 : map.nodes[i].group === v[1]); }) : null;
+    pick = null; dot = -1; before = null; zoom = null; cam = { k: 1, x: 0, y: 0 }; el.fit.hidden = true; free(); sift(); view = null; relink(true); if (mode === 'grid') { say(F[0].t()); show(); } else { side(); head(); }
+  }
+  function tune(fn) { fn(); pick = null; dot = -1; before = null; store(); panel(); relink(true); if (mode === 'net') { side(); head(); } }
+
+  /* ---------------------------------------------------------------- the grid */
+  function fams() {
+    var co = colors(); mount(el.fams, cur.list.map(function (g, k) {
+      return h('button', { class: 'fam', onclick: function () { if (mode === 'net') { pick = null; dot = g.star; spot(); return; } zoom = [k, k]; say(g.items.length > 1 ? nm(g.star) + ' and the ' + (g.items.length - 1) + ' ' + (g.items.length === 2 ? one() : many()) + ' most like it.' : nm(g.star) + ', on its own.'); show(); } },
+        [h('i', { style: { background: hue(g.hue), color: co.on } }, g.hue + 1), h('b', null, g.items.length > 1 ? nm(g.star) + ' and ' + (g.items.length - 1) + ' more like it' : nm(g.star) + ', on its own'), h('small', null, groupWords(g))]);
+    }));
+  }
+  function show() {
+    if (mode !== 'grid') return; panel(); draw(); el.spot.hidden = true; el.fams.hidden = !!pick; el.card.hidden = el.why.hidden = !pick;
+    if (pick) { asked = pick; post({ i: pick[0], j: pick[1] }); } else fams();
+    mount(el.hint, zoom ? h('button', { onclick: function () { zoom = null; if (!pick) say(F[0].t()); show(); } }, '\u2039 All families') : h('span', null, 'Each block is a family. Darker is more alike. ' + T('Click', 'Tap') + ' a square to see why.'));
+  }
+  function card(d) {
+    var w = d.why, i = d.i, j = d.j, rows = [], below = 0, all = 0, n = R.n, a, b, v = P(i, j); for (a = 0; a < n; a++) for (b = a + 1; b < n; b++) { all++; if (cur.P[a * n + b] < v) below++; } var pct = below >= all - 1 ? 100 : Math.floor(below / all * 1000) / 10;
+    var add = function (t, x) { if (x) rows.push(h('div', null, [h('dt', null, t), h('dd', null, x)])); }, uniq = Array.from(new Set(w.shared.map(function (x) { return String(x.value); }))), links = R.on[0] === 'links';
+    el.why.textContent = uniq.length ? (links ? 'Both linked to: ' : 'In common: ') + join(uniq.slice(0, 4)) + '.' : 'They share no single thing outright.';
+    add(links ? 'Both linked to' : 'The same', cap1(uniq.slice(0, 7).join(', ')) + (uniq.length > 7 ? ', and ' + (uniq.length - 7) + ' more' : ''));
+    add('Nearly the same', w.near.slice(0, 2).map(function (x) { return cap1(x.a) + ' \u2248 ' + x.b + (x.kind && x.a.indexOf(x.kind) < 0 && x.b.indexOf(x.kind) < 0 ? ' (both ' + x.kind + ')' : ''); }).join('; '));
+    add('Both texts mention', Array.from(new Set(w.nouns.filter(function (x) { return x.name; }).slice(0, 5).map(function (x) { return x.word; }))).join(', '));
+    var kids = [h('h3', null, nm(i) + ' and ' + nm(j)), h('div', null, 'More alike than ' + (pct >= 100 ? 'every other pair' : pct + '% of pairs') + (by() === 'everything' ? '' : ', comparing ' + by()) + '.'), h('dl', null, rows)];
+    if (w.close.length) kids.push(h('div', null, [h('small', { class: 'muted' }, 'Close numbers'), h('table', null, [h('tr', null, [h('th'), h('th', null, nm(i)), h('th', null, nm(j))])].concat(w.close.slice(0, 3).map(function (x) { return h('tr', null, [h('td', null, bare(x.col)), h('td', null, unit(x.col, x.a)), h('td', null, unit(x.col, x.b))]); })))]));
+    var q = w.apart[0]; if (q && q.gap > .15) kids.push(h('div', null, 'Biggest difference: ' + short(q.col).toLowerCase() + ', ' + unit(q.col, q.a) + ' and ' + unit(q.col, q.b) + '.')); mount(el.card, kids);
+  }
+  function draw() {
+    var n = R.n, cv = el.cv, dpr = Math.max(1, window.devicePixelRatio || 1), wide = el.box.clientWidth, phone = innerWidth <= 820, H = phone ? wide : Math.min(wide, Math.max(360, root.clientHeight - 210)), co = colors(), gs = cur.list, X1 = [], Y1 = [], fam = new Int32Array(n), a, b; if (wide < 40) return;
+    var rows = zoom ? gs[zoom[0]].items : cur.order, cols = zoom ? gs[zoom[1]].items : cur.order, pad = zoom ? (phone ? 96 : 150) : 0, gap = zoom ? 0 : phone ? 2 : 4, extra = zoom ? 0 : gap * (gs.length - 1), cell = Math.min((H - pad - extra) / rows.length, (wide - pad - extra) / cols.length, 34);
+    var lay = function (l, z, o) { var k = 0, c = 0; for (var q = 0; q < l.length; q++) { z.push(o); o += cell; if (!zoom && ++c === gs[k].items.length) { o += gap; k++; c = 0; } } return o; }, wx = lay(cols, X1, pad), hy = lay(rows, Y1, pad); fit(cv, wx, hy); var c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, wx, hy);
+    gs.forEach(function (g, k) { g.items.forEach(function (i) { fam[i] = k; }); });
+    for (a = 0; a < rows.length; a++) for (b = 0; b < cols.length; b++) { var i = rows[a], j = cols[b], inn = fam[i] === fam[j], s = i === j ? 1 : Math.max(0, P(i, j)), al = inn ? .22 + .78 * Math.pow(Math.max(0, (s - .5) / .5), 1.6) : .035 + .4 * Math.pow(Math.max(0, (s - .82) / .18), 1.5), g1 = cell > 9 ? 1 : -.35; c.globalAlpha = pick && !zoom ? al * .5 : al; c.fillStyle = inn ? hue(gs[fam[i]].hue) : co.cell; c.fillRect(X1[b], Y1[a], cell - g1, cell - g1); }
+    c.globalAlpha = 1; c.fillStyle = co.fg; var ff = 'px system-ui,sans-serif';
+    if (zoom) { c.font = Math.max(7, Math.min(14, cell * .92)) + ff; c.textBaseline = 'middle'; c.textAlign = 'right'; if (cell > 6) { rows.forEach(function (i, a) { c.fillText(nm(i), pad - 6, Y1[a] + cell / 2, pad - 8); }); cols.forEach(function (j, b) { c.save(); c.translate(X1[b] + cell / 2, pad - 6); c.rotate(-Math.PI / 2); c.textAlign = 'left'; c.fillText(nm(j), 0, 0, pad - 8); c.restore(); }); } }
+    else if (!pick) { var at = 0; gs.forEach(function (g) { var o = X1[at], z = cell * g.items.length, r = Math.min(z * .8, phone ? 20 : 28), mx = o + z / 2; at += g.items.length; if (r < 12) return; c.fillStyle = hue(g.hue); c.beginPath(); c.roundRect(mx - r / 2, mx - r / 2, r, r, 5); c.fill(); c.strokeStyle = co.on; c.lineWidth = 1.5; c.stroke(); c.fillStyle = co.on; c.font = '700 ' + r * .62 + ff; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(g.hue + 1, mx, mx + 1); }); }
+    if (pick) {
+      var ra = rows.indexOf(pick[0]), rb = cols.indexOf(pick[1]), ps = pick; if (!zoom && ra > rb) { ps = [pick[1], pick[0]]; ra = rows.indexOf(ps[0]); rb = cols.indexOf(ps[1]); }
+      if (ra >= 0 && rb >= 0) { var r = Math.max(phone ? 9 : 11, cell * .75), x = X1[rb] + cell / 2, y = Y1[ra] + cell / 2; c.beginPath(); c.arc(x, y, r, 0, 7); c.lineWidth = 6; c.strokeStyle = co.bg; c.stroke(); c.lineWidth = 3; c.strokeStyle = co.fg; c.stroke();
+        if (!zoom) { var t = nm(pick[0]) + ' + ' + nm(pick[1]); c.font = '600 ' + (phone ? 14 : 15) + ff; c.textAlign = 'left'; c.textBaseline = 'middle'; var tw = Math.min(wx - 8, c.measureText(t).width + 18), lx = Math.max(2, Math.min(wx - tw - 2, x > wx / 2 ? x - r - 8 - tw : x + r + 8)), ly = lx + tw > x - r && lx < x + r ? (y > hy / 2 ? y - 34 : y + 34) : y; ly = Math.max(15, Math.min(hy - 15, ly)); c.fillStyle = co.fg; c.beginPath(); c.roundRect(lx, ly - 14, tw, 28, 7); c.fill(); c.fillStyle = co.bg; c.fillText(t, lx + 9, ly + 1, tw - 18); } }
+    }
+    cv.setAttribute('aria-label', el.h.textContent); geo = { X: X1, Y: Y1, cell: cell, rows: rows, cols: cols, fam: fam };
+  }
+  function hit(e) { var r = el.cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, a = geo.Y.length - 1, b = geo.X.length - 1; while (a >= 0 && geo.Y[a] > y) a--; while (b >= 0 && geo.X[b] > x) b--; return a < 0 || b < 0 || geo.rows[a] === geo.cols[b] ? null : [geo.rows[a], geo.cols[b]]; }
+  function gridTap(e) {
+    var t = hit(e); if (!t) return;
+    if (!zoom && geo.cell < 9) { zoom = [geo.fam[t[0]], geo.fam[t[1]]]; if (geo.cell < 2.5 || innerWidth <= 820) { pick = null; var a = cur.list[zoom[0]], b = cur.list[zoom[1]]; say(zoom[0] === zoom[1] ? nm(a.star) + ' and the ' + many() + ' like it. ' + T('Click', 'Tap') + ' a square.' : 'Families ' + (a.hue + 1) + ' and ' + (b.hue + 1) + ', side by side. ' + T('Click', 'Tap') + ' a square.'); show(); return; } }
+    pick = t; say(nm(t[0]) + ' and ' + nm(t[1])); show();
+  }
+
+  /* ---------------------------------------------------------------- the page */
+  function ready() {
+    recall(); hueOf = new Int32Array(R.n); cur.P = R.P.all; settle(R.first); widths.clear(); cam = { k: 1, x: 0, y: 0 }; el.fit.hidden = true; free(); view = null; place(function () { el.wait.hidden = true; el.body.hidden = false; laid = true; findings(); fillPanel(); panel(); go(mode, true); if (by() !== 'everything' && !(R.on.length === 1 && lvl(R.on[0]) && !C.feat && !C.fact)) { before = null; ask(); } });
+  }
+  function go(m, quiet) {
+    mode = m; if (!quiet) store(); zoom = null; pick = null; dot = -1; before = null; root.dataset.mode = m; Array.from(el.tabs.children).forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.m === m)); }); var net = m === 'net';
+    el.nbox.hidden = el.foot.hidden = !net; el.left.hidden = el.nav.hidden = net; el.panel.open = net; if (raf) cancelAnimationFrame(raf); raf = 0; if (net) { head(); side(); wake(0); } else find(0, true);
+  }
+  function aim(e) {
+    var r = el.net.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, b = 324, k = -1, i, l = null; for (i = 0; i < R.n; i++) { var d = Math.pow(X.sx[i] - x, 2) + Math.pow(X.sy[i] - y, 2); if (d < b) { b = d; k = i; } } if (k >= 0) return [k];
+    b = 8; L.forEach(function (q) { var ax = X.sx[q[0]], ay = X.sy[q[0]], dx = X.sx[q[1]] - ax, dy = X.sy[q[1]] - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))), d = Math.hypot(ax + t * dx - x, ay + t * dy - y); if (d < b) { b = d; l = [q[0], q[1]]; } }); return l;
+  }
+  function zoomBy(z, mx, my) { var s = sizeOf(), k = Math.max(1, Math.min(8, cam.k * z)), q = k / cam.k, cx = s.w / 2, cy = s.h / 2; cam = k === 1 ? { k: 1, x: 0, y: 0 } : { k: k, x: (cam.x - (mx - cx)) * q + (mx - cx), y: (cam.y - (my - cy)) * q + (my - cy) }; el.fit.hidden = k === 1; free(); wake(0); }
+  function free() { el.net.style.touchAction = cam.k > 1 ? 'none' : 'pan-y'; }   /* zoomed in: one finger moves the picture; otherwise it scrolls the page */
+  function build() {
+    root = $('tab-alike'); var mk = function (k, tag, attrs, kids) { return (el[k] = h(tag, attrs, kids)); };
+    root.append(mk('wait', 'div', { class: 'alk-wait' }), mk('body', 'div', { class: 'alk', hidden: true }, [
+      h('div', { class: 'alk-top' }, [mk('h', 'h2', { 'aria-live': 'polite' }), mk('nav', 'div', { class: 'alk-nav' }, [h('button', { 'aria-label': 'Previous finding', onclick: function () { find((f + F.length - 1) % F.length); } }, '\u2039'), mk('pos', 'span'), h('button', { class: 'primary', onclick: function () { find((f + 1) % F.length); } }, 'Next finding \u203a')]),
+        mk('tabs', 'div', { class: 'alk-tabs', role: 'group', 'aria-label': 'View' }, [['net', 'Network'], ['grid', 'Grid']].map(function (q) { return h('button', { 'data-m': q[0], onclick: function () { if (mode !== q[0]) go(q[0]); } }, q[1]); }))]),
+      mk('why', 'div', { class: 'alk-why', hidden: true }),
+      mk('nbox', 'div', { class: 'alk-net' }, [mk('net', 'canvas', { role: 'img', 'data-net': true }), mk('fit', 'button', { class: 'alk-fit', hidden: true, onclick: function () { cam = { k: 1, x: 0, y: 0 }; el.fit.hidden = true; free(); wake(0); } }, 'Fit')]),
+      mk('left', 'div', { class: 'alk-left' }, [mk('lens', 'div', { class: 'alk-lens' }), mk('box', 'div', { class: 'alk-box' }, [mk('cv', 'canvas', { role: 'img', 'data-grid': true })]), mk('hint', 'div', { class: 'muted' })]),
+      h('aside', { class: 'alk-side' }, [mk('spot', 'div', { class: 'card', hidden: true }), mk('card', 'div', { class: 'card alk-card', hidden: true }), mk('panel', 'details', { class: 'alk-panel' }, [h('summary', null, 'What counts as alike'), mk('quick', 'div', { class: 'chips' }), mk('rows', 'div'),
+        h('label', { class: 'rng' }, [h('span', null, ['How alike to be joined', mk('minv', 'output')]), mk('min', 'input', { type: 'range', min: 0, max: 4, step: 1, oninput: function (e) { var v = CUT[+e.target.value]; tune(function () { C.min = v; }); } })]),
+        h('label', { class: 'rng' }, [h('span', null, ['Lines', mk('perv', 'output')]), mk('per', 'input', { type: 'range', min: 1, max: 6, step: 1, oninput: function (e) { var v = +e.target.value; tune(function () { C.per = v; }); } })]),
+        mk('showbox', 'label', { class: 'rng' }, [h('span', null, 'Show'), mk('show', 'select', { onchange: function () { showOnly(el.show.value ? JSON.parse(el.show.value) : null); } })]),
+        h('button', { class: 'wide', onclick: function () { el.show.value = ''; keep = null; sift(); cam = { k: 1, x: 0, y: 0 }; el.fit.hidden = true; free(); view = null; set(function () { C = defaults(); }, true); if (mode === 'grid') say(F[0].t()); } }, 'Start over')]), mk('fams', 'div', { class: 'alk-fams' })]),
+      mk('foot', 'div', { class: 'alk-foot muted' }, [mk('count', 'span'), mk('hint2', 'span')])]));
+    var pts = new Map(), moved = 0, was = null, nb = el.net;
+    el.cv.onclick = gridTap; el.cv.onpointermove = function (e) { if (e.pointerType === 'touch' || !geo) return; var t = hit(e); el.cv.title = t ? nm(t[0]) + ' and ' + nm(t[1]) : ''; };
+    nb.onpointerdown = function (e) { pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 1) moved = 0; was = null; if (e.pointerType !== 'touch') nb.setPointerCapture(e.pointerId); };
+    nb.onpointermove = function (e) {
+      var o = pts.get(e.pointerId); if (!o) { if (e.pointerType !== 'touch') nb.style.cursor = aim(e) ? 'pointer' : cam.k > 1 ? 'grab' : 'default'; return; }
+      var dx = e.clientX - o[0], dy = e.clientY - o[1]; pts.set(e.pointerId, [e.clientX, e.clientY]); moved += Math.abs(dx) + Math.abs(dy);
+      if (pts.size === 2) { var a = Array.from(pts.values()), d = Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]), r = nb.getBoundingClientRect(); if (was) zoomBy(d / was, (a[0][0] + a[1][0]) / 2 - r.left, (a[0][1] + a[1][1]) / 2 - r.top); was = d; }
+      if (cam.k > 1 && moved > 4) { cam.x += dx / pts.size; cam.y += dy / pts.size; wake(0); }
+    };
+    nb.onpointerup = nb.onpointercancel = function (e) { pts.delete(e.pointerId); was = null; };
+    nb.onclick = function (e) { if (moved > 6) return; var t = aim(e); if (!t) { if (pick || dot >= 0) { pick = null; dot = -1; before = null; head(); side(); wake(0); } } else if (t.length === 1) { if (t[0] === dot && !pick) back(); else { pick = null; dot = t[0]; spot(); } } else pairUp(t); };
+    nb.addEventListener('wheel', function (e) { var out = e.deltaY > 0; if (out && cam.k === 1) return; e.preventDefault(); var r = nb.getBoundingClientRect(); zoomBy(Math.exp(-Math.max(-100, Math.min(100, e.deltaY)) * .003), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+    new ResizeObserver(redraw).observe(root); new MutationObserver(redraw).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  }
+  function redraw() { if (!laid || !R || S.tab !== 'alike' || !X) return; if (mode === 'grid') show(); else { view = null; fams(); wake(0); } }
+  var seen = -1, api = {
+    linesMs: 0, open: function () { clearTimeout(restT); if (!root) build(); if (seen !== S.gver) { seen = S.gver; begin(); } else if (R) { if (!W) { seen = S.gver; begin(); } else if (laid) redraw(); } },
+    changed: function () { if (S.tab === 'alike' && root) { clearTimeout(askAt); askAt = setTimeout(api.open, 120); } },
+    left: function () { clearTimeout(restT); restT = setTimeout(function () { if (S.tab !== 'alike') { stopWorker(); if (R && laid) { R = null; X = null; cur = {}; seen = -1; names.clear(); } } }, 60000); },   /* a minute away: the worker and its tables go, and coming back compares again */
+    state: function () { return { ready: laid && !!R && !!X, n: R && R.n, on: R && R.on, ms: R && R.ms, laps: R && R.laps, turn: turn, done: doneTurn, linesMs: api.linesMs, lines: L.length, moving: !!raf, rounds: rounds, head: el.h && el.h.textContent, mode: mode, order: cur.order, list: cur.list, choice: C }; },
+    dot: function (label) { dot = map.nodes.findIndex(function (x) { return x.label === label; }); pick = null; spot(); }, pair: function (a, b) { var ix = function (s) { return map.nodes.findIndex(function (x) { return x.label === s; }); }; dot = -1; if (mode === 'grid') { pick = [ix(a), ix(b)]; say(a + ' and ' + b); show(); } else pairUp([ix(a), ix(b)]); }, clearRounds: function () { rounds = []; }
+  };
+  return api;
+})();
+/** The lines of the network: each item's few strongest matches that are alike enough (the same rule as `lines` in src/alike.js, kept on the page because it follows the sliders). */
+function AlikeLines(P, n, per, min, keep) {
+  var got = new Map(), i, j, q, l, v; for (i = 0; i < n; i++) { if (keep && !keep[i]) continue; l = []; for (j = 0; j < n; j++) { v = P[i * n + j]; if (j === i || v < min || keep && !keep[j]) continue; q = l.length; while (q && l[q - 1][0] < v) q--; if (q < per) { l.splice(q, 0, [v, j]); if (l.length > per) l.pop(); } } l.forEach(function (x) { got.set(Math.min(i, x[1]) * n + Math.max(i, x[1]), x[0]); }); }
+  return Array.from(got, function (g) { return [Math.floor(g[0] / n), g[0] % n, g[1]]; });
+}
+TAB_HOOKS.alike = function () { ALIKE.open(); };
+HOOKS.graph.push(function () { ALIKE.changed(); });

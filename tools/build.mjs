@@ -40,11 +40,16 @@ const lfcSrc = deflateRawSync(Buffer.from(clean(rd('vendor/lfc-pack.js')), 'utf8
 const zipSrc = deflateRawSync(Buffer.from(clean(rd('vendor/zip-open.js')), 'utf8'), { level: 9 }).toString('base64'); bad('zip-open', zipSrc);   /* same way as lfc-pack: packed text, run at the first quiet moment or the first zip (src/zip-start.js) */
 const drawSrc = jsMin(['vendor/netflow-scene.js', 'src/scene-alias.js', 'vendor/netflow-hierarchy.js', 'vendor/netflow-circular.js', 'src/charts.js', 'src/look.js', 'src/render.js', 'src/draw-worker.js'].map((p) => clean(rd(p))).join('\n'), 'draw-worker'); bad('draw worker', drawSrc);
 const gifSrc = jsMin(['src/gif.js', 'src/gifx.js', 'src/gifgl.js', 'src/gif-worker.js'].map((p) => clean(rd(p))).join('\n'), 'gif-worker'); bad('gif worker', gifSrc);
+/* the Alike tab's engine and its word lists: packed text, unpacked the first time the tab is opened */
+const alikeSrc = deflateRawSync(Buffer.from(jsMin(['vendor/lfc-similar.js', 'src/alike.js', 'src/alike-worker.js'].map((p) => rd(p)).join('\n'), 'alike'), 'utf8'), { level: 9 }).toString('base64');
+const wordTab = readFileSync(join(root, 'vendor/word-lists/tables.json')), wordLen = Buffer.alloc(4); wordLen.writeUInt32LE(wordTab.length);
+const wordSrc = deflateRawSync(Buffer.concat([wordLen, wordTab, readFileSync(join(root, 'vendor/word-lists/vec.bin'))]), { level: 9 }).toString('base64');
+const wordLic = ['wordnet', 'potion-base-8M'].map((k) => rd('vendor/word-lists/LICENSE-' + k + '.txt').trim()).join('\n\n'); bad('word list licenses', wordLic);
 const css = cssMin(rd('src/app.css')); bad('app.css', css);
 let html = rd('src/index.template.html');
 const fill = (k, v) => { html = html.split(k).join(v); };
 // order matters: the big pieces go in last so their text is never searched for placeholders
-html = html.replace('@@CSS@@', () => css).replace('@@GIFSRC@@', () => gifSrc).replace('@@DRAWSRC@@', () => drawSrc).replace('@@LFCSRC@@', () => lfcSrc).replace('@@ZIPSRC@@', () => zipSrc).replace('@@ENGINE@@', () => engine).replace('@@SCRIPTS@@', () => scripts);
+html = html.replace('@@CSS@@', () => css).replace('@@GIFSRC@@', () => gifSrc).replace('@@DRAWSRC@@', () => drawSrc).replace('@@LFCSRC@@', () => lfcSrc).replace('@@ZIPSRC@@', () => zipSrc).replace('@@ALIKESRC@@', () => alikeSrc).replace('@@WORDSRC@@', () => wordSrc).replace('@@WORDSLICENSE@@', () => wordLic).replace('@@ENGINE@@', () => engine).replace('@@SCRIPTS@@', () => scripts);
 fill('@@VERSION@@', version);
 /* Latin-1 only: one character above U+00FF anywhere in the page (an arrow, a dash, an emoji) makes browsers keep the whole page's text, and
    every script in it, at 2 bytes a character. esbuild writes such characters as escapes (charset: 'ascii'), which mean exactly the same

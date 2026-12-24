@@ -1632,6 +1632,27 @@ async function open() {
     say(res.bad === 0 && res.n > 300, `link lists (and the neighbor and route walks): the same links in the same order as the old lists for ${res.n} items (${res.edges} links, two naming an item that is not there): ${res.bad} differences`);
   }
   }
+  if (want('alike')) { blk('alike');   /* the Alike tab: the same map gives the same lines and families in every browser, the choices redraw it, and it is let go of */
+    const r = await ev(async () => {
+      const sl = (ms) => new Promise((ok) => setTimeout(ok, ms)), st = () => NFM.alike.state(), till = async (f) => { for (let i = 0; i < 400 && !f(); i++) await sl(25); return !!f(); }, btn = (box, t) => Array.from(document.querySelectorAll(box + ' button')).find((b) => b.textContent === t);
+      const kinds = [['Boat', 'red; fast', 900], ['Ship', 'red; slow', 1000], ['Horse', 'brown; fast', 400], ['Pony', 'brown; slow', 300], ['Oak', 'green; tall', 20], ['Pine', 'green; tall', 25]], g = { name: 'alike', start: 'i0', nodes: [], edges: [] };
+      for (let i = 0; i < 48; i++) { const k = kinds[i % 6]; g.nodes.push({ id: 'i' + i, label: k[0] + ' ' + (i + 1), group: 'G' + (i % 3), attrs: { Look: k[1], Weight: k[2] + i, About: 'A long note on the ' + k[0].toLowerCase() + ' that was seen near the harbor and the old wooden market in the morning' } }); }
+      for (let i = 1; i < 48; i++) g.edges.push({ from: 'i' + ((i - 1) >> 1), to: 'i' + i });
+      NFM.setGraph(g); NFM.showTab('alike'); const o = { ready: await till(() => st().ready) }; if (!o.ready) return Object.assign(o, { text: document.getElementById('tab-alike').innerText.slice(0, 200) });
+      o.on = st().on.join(); o.lines = st().lines; o.fams = st().list.length; await till(() => !st().moving);
+      const same = () => { const c = document.querySelector('[data-net]'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 40) if (d[i]) n++; return n; }; o.ink = same();
+      btn('.alk-panel', 'Weight').click(); const t = st().turn; await till(() => st().done === t); o.only = st().head; o.lines2 = st().lines; o.saved = JSON.stringify(NFM.state.V.alike.w);
+      NFM.alike.pair('Boat 1', 'Boat 7'); await till(() => document.querySelector('.alk-card table')); o.why = document.querySelector('.alk-card').innerText.replace(/\s+/g, ' ');
+      btn('.alk-tabs', 'Grid').click(); await sl(60); o.grid = document.querySelector('[data-grid]').width > 100 && document.querySelectorAll('.fam').length; btn('.alk-lens', 'Everything').click(); const t2 = st().turn; await till(() => st().done === t2); o.head = st().head;
+      o.wide = document.documentElement.scrollWidth <= innerWidth; btn('.alk-tabs', 'Network').click();
+      g.nodes.forEach((x) => { x.attrs = {}; delete x.group; }); NFM.setGraph(JSON.parse(JSON.stringify(g))); o.links = await till(() => st().ready && st().on[0] === 'links');
+      NFM.setGraph({ name: 'few', start: 'a', nodes: [{ id: 'a', label: 'a' }, { id: 'b', label: 'b' }], edges: [{ from: 'a', to: 'b' }] }); o.few = await till(() => /at least 5/.test(document.querySelector('.alk-wait').textContent)); return o;
+    });
+    say(r.ready && r.on === 'concepts,language,nouns,features,facts' && r.lines > 30 && r.fams === 5 && r.ink > 50, `the Alike tab joins alike items and sorts them into families: ${JSON.stringify(r)}`);
+    say(/weight/i.test(r.only || '') && r.lines2 > 0 && /"features":0/.test(r.saved || ''), 'choosing one column joins by it alone and is kept with the view settings');
+    say(/The same .*red.*Close numbers/.test(r.why || '') && r.grid === 5 && r.wide, 'a pair says what it has in common, and the grid shows the same families');
+    say(r.links && r.few, 'a map with no columns is compared by its links, and a very small one says why there is nothing to show');
+  }
   blk('end');
   say(errs.length === 0, 'no errors in the console' + (errs.length ? ': ' + errs.slice(0, 4).join(' | ') : ''));
   const pol = await ev(async () => {   // after the console check on purpose: a refused fetch is logged. (A page policy does not hold the test's own evaluate to the eval rule, so the eval refusal is not tested here; WebAssembly under the policy is covered by the two helper-thread checks above.)
