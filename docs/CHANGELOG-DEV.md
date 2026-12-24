@@ -4,6 +4,17 @@ Copyright (c) 2026 LFC Foundry. MIT License.
 
 What changed in each build, newest first, for developers, in three depths: Quick (what changed and whether saved files, saved layouts or settings are affected), Details (where it lives, numbers with the browser named) and Deep (design reasons, tests, what was tried). People who use the app read CHANGELOG.md. Builds are stamped `year.month.day.HHMM` (US Eastern). Builds before 2026.10.26 are backfilled from the build log; their Details give the browsers each build was tested in, and docs/BENCHMARKS.md holds the measurements.
 
+## 2026.12.24.1748 · A network map stays the right way round after an edit
+
+### Quick
+Settings and saved views gain `turns` (one small entry for each network arrangement that was turned). Saved layouts and map files are unchanged; older saved views open as before.
+
+### Details
+`src/app/30-map.js`: `keepUpright()` turns, mirrors and moves each new layout (stress, best stress, closeness, force) as one rigid piece to fit the last one, matched by item id; items placed by hand are left out of the fit. Maps of several separate pieces, and maps over 20,000 items, only get quarter turns and mirrors. Undo finds the exact turn a layout had. Needs at least half of the items in common.
+
+### Technical
+Five items added to each example map, how far the old items moved, middle item, before and after, share of the picture (Chromium 156): network, 600 items: 38.0% to 0.7% (distances), 40.9% to 0.5% (force); systems, 288: 38.5% to 25.4%, 32.1% to 28.1%; families, 159: 65.8% to 15.8%, 38.8% to 32.9%; countries, 183 in many pieces: 38.5% to 33.7%, 20.4% to 20.4%; six small maps improve in every case. One pass over the items: 0.3 to 2 ms at 5,000 items, 3 to 11 ms at 50,000.
+
 ## 2026.12.24.1733 · Family size example and tour, and Line up by one kind of number
 
 ### Quick

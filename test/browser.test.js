@@ -265,6 +265,18 @@ async function open() {
     say(!r.fail && r.links === 12 && r.rows === 252 && r.items === 12 && r.years === 21, 'Charts tab, Drag through time: every row of a table with one row for each item and year is read back ' + JSON.stringify(r));
     say(r.end > 18 && r.back < 2 && r.moved === 0 && r.ink > .02 && /2020/.test(r.head), 'Charts tab, Drag through time: the year follows the finger to the end and back, and the picture never moves');
   }
+  {   /* a network map stays the right way round after an edit, goes back exactly on undo, and keeps its turn in the saved settings */
+    const r = await page.evaluate(async () => {
+      const S = NFM.state, wait = async () => { await new Promise((f) => setTimeout(f, 60)); for (let i = 0; i < 400 && !(S.sceneOk && !S.mapBusy && S.L); i++) await new Promise((f) => setTimeout(f, 25)); };
+      const at = () => new Map(S.L.nodes.map((n) => [n.nodeId || n.id, [n.cx, n.cy]]));
+      document.getElementById('examples').value = 'network'; document.getElementById('b-example').click(); await new Promise((f) => setTimeout(f, 700)); NFM.showTab('map'); NFM.setV({ view: 'network', arrange: 'stress' }); await wait();
+      const A = at(), id = [...A.keys()]; NFM.edit((g) => { g.nodes = g.nodes.concat([0, 1, 2, 3, 4].map((i) => ({ id: 'x' + i, label: 'x' + i }))); g.edges = g.edges.concat([0, 1, 2, 3, 4].map((i) => ({ from: id[60 + i * 120], to: 'x' + i, weight: 1 }))); }); await wait();
+      const B = at(), turn = S.V.turns['network|stress'], xs = [...A.values()].map((q) => q[0]), wide = Math.max(...xs) - Math.min(...xs), d = [...A].map(([k, q]) => Math.hypot(q[0] - B.get(k)[0], q[1] - B.get(k)[1]) / wide).sort((x, y) => x - y);
+      document.getElementById('b-undo').click(); await wait(); const C = at();
+      return { mid: +d[d.length >> 1].toFixed(3), turned: !!turn, back: Math.max(...[...A].map(([k, q]) => Math.hypot(q[0] - C.get(k)[0], q[1] - C.get(k)[1]))) };
+    });
+    say(r.mid < .05 && r.turned && r.back < 1e-6, 'Map tab: a network map stays the right way round after an edit, and undo puts it back exactly ' + JSON.stringify(r));
+  }
   {   /* Line up the pattern: a plain table of days and numbers (it comes in as links) opens as squares, a drag of one step stands the weeks up, and a missing day keeps its place */
     const r = await ev(async () => {
       const wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), day = (i) => new Date(Date.UTC(2024, 0, 3) + i * 864e5).toISOString().slice(0, 10), rows = ['date,sales']; for (let i = 0; i < 300; i++) if (i !== 100) rows.push(day(i) + ',' + (1000 + i * 2 + ((i + 2) % 7 > 4 ? -600 : 0) + (i * 37) % 50));

@@ -544,7 +544,7 @@ function panelStyle() {
 }
 
 /* ---- Views */
-var SNAP_KEYS = ['view', 'arrange', 'colorBy', 'sizeBy', 'widthBy', 'edgeColorBy', 'linkLabels', 'labelCol', 'dir', 'spread', 'fold', 'merge', 'rows', 'chapters', 'openCh', 'minimap', 'bundle', 'taper', 'tagLen', 'spineCol', 'better', 'wrap', 'ruler', 'downLanes', 'laneBy', 'agg', 'strongest', 'facets', 'around', 'block', 'hideKinds', 'only', 'sets', 'marks', 'rules', 'palette', 'ramp', 'groupColors', 'widthScale', 'widthMul', 'hulls', 'curve', 'valueLabels', 'lab', 'lens', 'cam', 'vocab', 'pins', 'sk', 'fmt'];
+var SNAP_KEYS = ['view', 'arrange', 'colorBy', 'sizeBy', 'widthBy', 'edgeColorBy', 'linkLabels', 'labelCol', 'dir', 'spread', 'fold', 'merge', 'rows', 'chapters', 'openCh', 'minimap', 'bundle', 'taper', 'tagLen', 'spineCol', 'better', 'wrap', 'ruler', 'downLanes', 'laneBy', 'agg', 'strongest', 'facets', 'around', 'block', 'hideKinds', 'only', 'sets', 'marks', 'rules', 'palette', 'ramp', 'groupColors', 'widthScale', 'widthMul', 'hulls', 'curve', 'valueLabels', 'lab', 'lens', 'cam', 'vocab', 'pins', 'turns', 'sk', 'fmt'];
 function snapshot() { var o = {}; SNAP_KEYS.forEach(function (k) { o[k] = JSON.parse(JSON.stringify(S.V[k] === undefined ? null : S.V[k])); }); return o; }
 /** Only known settings of the right kind are accepted from shared text. */
 function cleanSnapshot(o) {
@@ -562,6 +562,7 @@ function cleanSnapshot(o) {
     else if (k === 'sets') { if (v && typeof v === 'object') { var s = {}; Object.keys(v).slice(0, 60).forEach(function (n) { if (Array.isArray(v[n])) s[String(n).slice(0, 60)] = v[n].filter(function (x) { return typeof x === 'string'; }).slice(0, 5000); }); out[k] = s; } }
     else if (k === 'marks' || k === 'groupColors' || k === 'vocab') { if (v && typeof v === 'object') { var m = {}; Object.keys(v).slice(0, 500).forEach(function (n) { if (typeof v[n] === 'string' && v[n].length < 80) m[n] = v[n]; }); out[k] = m; } }
     else if (k === 'facets') { if (v && typeof v === 'object') { var f = {}; Object.keys(v).slice(0, 20).forEach(function (n) { if (Array.isArray(v[n])) f[n] = v[n].filter(function (x) { return typeof x === 'string'; }).slice(0, 200); }); out[k] = f; } }
+    else if (k === 'turns') out[k] = cleanTurns(v);
     else if (k === 'pins') { if (v && typeof v === 'object') { var p = {}; Object.keys(v).slice(0, 20).forEach(function (vk) { if (v[vk] && typeof v[vk] === 'object') { p[vk] = {}; Object.keys(v[vk]).slice(0, 5000).forEach(function (id) { var a = v[vk][id]; if (Array.isArray(a) && typeof a[0] === 'number' && typeof a[1] === 'number') p[vk][id] = [a[0], a[1]]; }); } }); out[k] = p; } }
     else if (k === 'fmt') { out[k] = NFMLook.clean(v); }
     else if (k === 'sk') { var sk = cleanSk(v); if (sk) out[k] = sk; }
@@ -619,7 +620,8 @@ function cleanSk(v) {
 }
 function applySnapshot(snap, camV) {
   var c = cleanSnapshot(snap); if (!c) return false;
-  Object.keys(c).forEach(function (k) { S.V[k] = c[k]; }); S.styleMap = null; S.route = null; saveView(); refreshMap('options'); renderRail(true);
+  Object.keys(c).forEach(function (k) { S.V[k] = c[k]; }); S.V.turns = c.turns || {}; uprightForget(); S.buildKey = null;   /* a view saved before turns were kept was drawn the engine's own way round */
+  S.styleMap = null; S.route = null; saveView(); refreshMap('options'); renderRail(true);
   if (camV) setTimeout(function () { viewTo(camV, 400); }, 300);
   return true;
 }
