@@ -2,9 +2,9 @@
  * Netflow Map app, part 5b: the Charts tab (bars, lines, donuts and more from the table's columns, drawn by vendor/netflow-plot.js, a copy of JS-modules netflow-plot). Copyright (c) 2026 LFC Foundry. MIT License.
  */
 var CHT = { r: null, rP: null, scene: null, view: null, key: '' };
-var CHART_DEFAULT = { rows: 'nodes', rowsPicked: false, type: 'bar', x: '', y: '', color: '', size: '', agg: 'sum', stack: 'stack', horizontal: false, sort: 'value', show: 'auto', smooth: 0, index: false, bins: 0, cols: [], px: '', py: '', ps: '', pt: '', pi: '' };
-/** The module's chart types, and the one drawn here. */
-function chartTypes() { return NetflowPlot.TYPES.concat([['path', 'Drag through time', 'Each dot is an item, placed by two numbers. Drag one along its own path and every dot moves through the years.']]); }
+var CHART_DEFAULT = { rows: 'nodes', rowsPicked: false, type: 'bar', x: '', y: '', color: '', size: '', agg: 'sum', stack: 'stack', horizontal: false, sort: 'value', show: 'auto', smooth: 0, index: false, bins: 0, cols: [], px: '', py: '', ps: '', pt: '', pi: '', fv: '', ft: '', fw: 0 };
+/** The module's chart types, and the two drawn here. */
+function chartTypes() { return NetflowPlot.TYPES.concat([['path', 'Drag through time', 'Each dot is an item, placed by two numbers. Drag one along its own path and every dot moves through the years.'], ['pattern', 'Line up the pattern', 'Every number is a colored square, in order. Drag to change how many fit in a row; when that matches a pattern that repeats, the stripes stand up.']]); }
 function chartSpec() { var c = S.V.chart; if (!c || typeof c !== 'object') c = S.V.chart = Object.assign({}, CHART_DEFAULT); if (c.type === 'pie') c.type = 'donut';   /* pie is no longer offered: older saves open as a donut */ Object.keys(CHART_DEFAULT).forEach(function (k) { if (c[k] === undefined) c[k] = Array.isArray(CHART_DEFAULT[k]) ? [] : CHART_DEFAULT[k]; }); return c; }
 /** The columns of items or links with what kind each is (built-in ones first). */
 function chartCols(rows) {
@@ -79,7 +79,7 @@ function suggestBox(c) {
 }
 function renderChartSide() {
   var side = $('charts-side'); if (!side) return; clear(side);
-  var c = chartFill(chartSpec()), need = NetflowPlot.NEEDS[c.type] || {}, cols = chartCols(c.rows);
+  var c = chartFill(chartSpec()); if (c.type === 'path') pathFill(c); else if (c.type === 'pattern') runFill(c); var need = NetflowPlot.NEEDS[c.type] || {}, cols = chartCols(c.rows);
   var colSel = function (label, key, kind, optional) {
     var opts = (optional ? [['', '(none)']] : []).concat(cols.filter(function (x) { return !kind || kind === 'any' || (kind === 'num' ? x.kind === 'num' || x.kind === 'date' : kind === 'cat' ? x.kind === 'cat' || x.kind === 'text' : kind === 'text' ? x.kind === 'text' || x.kind === 'cat' : true); }).map(function (x) { return [x.key, x.name + (x.kind === 'date' ? ' (date)' : '')]; }));
     return field(label, select(opts, c[key] || '', function (v) { c[key] = v; saveView(); drawChart(true); renderChartSide(); }));
@@ -89,7 +89,9 @@ function renderChartSide() {
   kids.push(field('Chart', select(chartTypes().map(function (t) { return [t[0], t[1]]; }), c.type, function (v) { c.type = v; chartFill(c); saveView(); renderChartSide(); drawChart(true); })));
   kids.push(h('p', { class: 'muted small', style: { margin: 0 } }, (chartTypes().filter(function (t) { return t[0] === c.type; })[0] || [])[2] || ''));
   kids.push(suggestBox(c));
+  if (steered(c)) { var again = manyRows(); if (again) kids.push(h('div', { class: 'field' }, [h('span', { class: 'muted small' }, nfmt(S.imp.res.report.counts.dupEdges) + ' repeated rows were left out when this table was read.'), again])); }
   if (c.type === 'path') pathSide(c, kids);
+  if (c.type === 'pattern') runSide(c, kids);
   var kindOf = function (s) { return s ? s.replace('?', '').replace('+', '') : ''; };
   if (need.x) kids.push(colSel(c.type === 'box' ? 'Split by' : c.type === 'words' ? 'Text column' : need.x === 'num' ? 'Along (x)' : 'Categories', 'x', kindOf(need.x), /\?/.test(need.x)));
   if (need.y) kids.push(colSel(c.type === 'box' || c.type === 'scatter' || c.type === 'hexbin' || c.type === 'connected' || c.type === 'voronoi' ? 'Up (y)' : 'Value', 'y', 'num', /\?/.test(need.y)));
@@ -110,7 +112,7 @@ function renderChartSide() {
   if (need.smooth) kids.push(field('Smooth over', select([['0', 'No smoothing'], ['3', '3 points'], ['7', '7 points'], ['30', '30 points']], String(c.smooth || 0), function (v) { c.smooth = Number(v); saveView(); drawChart(true); }), 'A moving average: each point becomes the average of the last few.'));
   if (need.index) kids.push(field('Scale', seg([['abs', 'Values'], ['idx', 'From 100']], c.index ? 'idx' : 'abs', function (v) { c.index = v === 'idx'; saveView(); drawChart(true); }), 'From 100 starts every line at 100, to compare growth.'));
   if (need.bins) kids.push(field('Bins', select([['0', 'Auto'], ['10', '10'], ['20', '20'], ['40', '40'], ['80', '80']], String(c.bins || 0), function (v) { c.bins = Number(v); saveView(); drawChart(true); })));
-  if (c.type !== 'path') kids.push(h('div', { class: 'row tight' }, [h('button', { class: 'sm', onclick: function () { if (CHT.scene) download(fname('-chart.svg'), NFMScene.toSvg(CHT.scene, S.graph.name || 'Chart'), 'image/svg+xml'); } }, 'Save as SVG')]));
+  if (!steered(c)) kids.push(h('div', { class: 'row tight' }, [h('button', { class: 'sm', onclick: function () { if (CHT.scene) download(fname('-chart.svg'), NFMScene.toSvg(CHT.scene, S.graph.name || 'Chart'), 'image/svg+xml'); } }, 'Save as SVG')]));
   kids.push(h('p', { class: 'muted small', id: 'charts-note', style: { margin: 0 } }, ''));
   kids.forEach(function (k) { side.appendChild(k); });
 }
@@ -134,24 +136,37 @@ function pathSide(c, kids) {
   pick('Along (x)', 'px', what.concat([['*', 'The year itself']])); pick('Up (y)', 'py', what.length > 1 ? what.filter(function (x) { return x[0] !== c.px; }) : what); pick('Dot size', 'ps', [['-', 'All the same']].concat(what, h0.wide ? h0.plain.map(function (x) { return [x.key, x.name]; }) : []));
 }
 /* One row for each item and year often comes in as links, and a link seen again is left out (the map needs it once). This chart needs every row: offer to read the table again, keeping them. */
-function manyRows(box) {
-  var r = S.imp && S.imp.mode !== 'merge' && S.imp.res, n = r && r.report && r.report.counts ? r.report.counts.dupEdges : 0, ok = !!(n && r.mapping && (r.rows || r.rowsFrom)), b = box.querySelector('.again');
-  if (b) b.remove(); if (!ok) return;
-  box.insertBefore(h('button', { class: 'primary again', onclick: function () {
+function manyRows() {
+  var r = S.imp && S.imp.mode !== 'merge' && S.imp.res, n = r && r.report && r.report.counts ? r.report.counts.dupEdges : 0; if (!n || !r.mapping || S.imp.opts.keepDuplicates || !(r.rows || r.rowsFrom)) return null;
+  return h('button', { class: 'primary again', onclick: function () {
     var rows = importRows(S.imp), o = Object.assign({}, S.imp.opts, { delimiter: r.delimiter, keepDuplicates: true }), out = NFMImport.importTable(rows, r.mapping, S.imp.name, o), c = Object.assign({}, chartSpec());
     out.rows = rows; out.delimiter = r.delimiter; out.mapping = r.mapping; out.report.notes.unshift('Read again with every row kept, ' + out.report.rows + ' rows.'); S.imp.opts = o; S.imp.res = out; leanImport(S.imp); setGraph(out.graph, true, true); S.V.chart = c; c.rowsPicked = false; saveView(); renderChartSide(); drawChart(true);
-  } }, 'Read all ' + nfmt(r.report.rows) + ' rows of ' + (S.graph.name || 'this table')), box.querySelector('button'));
+  } }, 'Read all ' + nfmt(r.report.rows) + ' rows of ' + (S.graph.name || 'this table'));
 }
+/** The same offer on the page that says what the chart needs. */
+function offerRows(box) { var old = box.querySelector('.again'), b = manyRows(); if (old) old.remove(); if (b) box.insertBefore(b, box.querySelector('button')); }
 function drawPath(host, c) {
   var d = pathData(c), key = [S.gver, c.rows, c.px, c.py, c.ps, c.pt, c.pi].join('|'); if (!CHT.path) CHT.path = DragPath(host.parentNode); if (!CHT.none) host.parentNode.appendChild(CHT.none = h('div', { class: 'pth none' }, [h('h3', null, 'This chart needs numbers over time'), h('p', null, 'Use columns named by year, such as Income 1990 and Income 1991, or one row for each item and year.'), h('button', { class: 'primary', onclick: function () { $('examples').value = 'countries'; $('b-example').click(); } }, 'Open an example: 183 countries')]));
-  if (!d) manyRows(CHT.none);
-  CHT.path.root.hidden = !d; CHT.none.hidden = !!d; if (d) CHT.path.data(d, key); var note = $('charts-note'); if (note) note.textContent = d ? nfmt(d.items.length) + ' items over ' + d.years.length + ' years.' : '';
+  if (CHT.run) CHT.run.root.hidden = true; if (!d) offerRows(CHT.none);
+  if (CHT.noRun) CHT.noRun.hidden = true; CHT.path.root.hidden = !d; CHT.none.hidden = !!d; if (d) CHT.path.data(d, key); var note = $('charts-note'); if (note) note.textContent = d ? nfmt(d.items.length) + ' items over ' + d.years.length + ' years.' : '';
+}
+/* Line up the pattern: its pickers, and a word about what it needs when there is no number column */
+function steered(c) { return c.type === 'path' || c.type === 'pattern'; }
+function runSide(c, kids) {
+  var s = runFill(c); if (!s) return; var pick = function (label, key, list) { kids.push(field(label, select(list, c[key], function (v) { c[key] = v; c.fw = 0; saveView(); renderChartSide(); drawChart(true); }))); }, pair = function (x) { return [x.key, x.name]; };
+  pick('Numbers', 'fv', s.nums.map(pair)); pick('In order of', 'ft', s.times.map(pair).concat([['-', 'The rows as they are']]));
+  if (c.ft !== '-') kids.push(field('Rows at the same time', seg([['sum', 'Total'], ['mean', 'Average']], c.agg === 'mean' ? 'mean' : 'sum', function (v) { c.agg = v; saveView(); renderChartSide(); drawChart(true); })));
+}
+function drawRun(host, c) {
+  runFill(c); var key = [S.gver, c.rows, c.fv, c.ft, c.agg === 'mean'].join('|'), d = CHT.runGot && CHT.runGot.key === key ? CHT.runGot.d : runData(c); CHT.runGot = { key: key, d: d }; if (!CHT.run) CHT.run = LineUpRuns(host.parentNode, function (w) { chartSpec().fw = Math.round(w); saveView(); });
+  if (!CHT.noRun) host.parentNode.appendChild(CHT.noRun = h('div', { class: 'pth none' }, [h('h3', null, 'This chart needs a column of numbers'), h('p', null, 'At least 12 rows, best with a date or time for each: sales by day, visits by hour, rain by month.'), h('button', { class: 'primary', onclick: function () { $('examples').value = 'bikes'; $('b-example').click(); } }, 'Open an example: bikes by the hour')]));
+  if (CHT.path) { CHT.path.root.hidden = true; CHT.none.hidden = true; } if (!d) offerRows(CHT.noRun); CHT.run.root.hidden = !d; CHT.noRun.hidden = !!d; if (d) CHT.run.data(d, key, c.fw); var note = $('charts-note'); if (note) note.textContent = d ? nfmt(d.v.length) + ' squares.' : '';
 }
 function chartSize() { var st = $('charts-stage'); return st ? [Math.max(200, st.clientWidth), Math.max(200, st.clientHeight)] : [900, 560]; }
 function drawChart(rebuild) {
   var host = $('charts-host'); if (!host || S.tab !== 'charts') return;
   var c = chartFill(chartSpec()), wh = chartSize(), key = [S.gver, themeName(), S.V.palette, JSON.stringify(c), wh[0], wh[1]].join('|');
-  var steer = c.type === 'path'; host.hidden = steer; $('charts-stage').parentNode.classList.toggle('steer', steer); if (steer) { $('charts-tip').hidden = true; CHT.key = ''; drawPath(host, c); return; } if (CHT.path) { CHT.path.root.hidden = true; CHT.none.hidden = true; }
+  var steer = steered(c); host.hidden = steer; $('charts-stage').parentNode.classList.toggle('steer', steer); if (steer) { $('charts-tip').hidden = true; CHT.key = ''; (c.type === 'path' ? drawPath : drawRun)(host, c); return; } [CHT.path, CHT.run].forEach(function (p) { if (p) p.root.hidden = true; }); [CHT.none, CHT.noRun].forEach(function (p) { if (p) p.hidden = true; });
   if (rebuild || key !== CHT.key || !CHT.scene) {
     CHT.key = key;
     var top = chartTop(c), spec = top ? Object.assign({}, c, { top: top }) : c;
@@ -171,7 +186,7 @@ HOOKS.graph.push(function () { if (S.tab === 'charts') { renderChartSide(); draw
 (function () {
   var st = $('charts-stage'), tip = $('charts-tip'); if (!st) return;
   st.addEventListener('pointermove', function (e) {
-    if (!CHT.scene || chartSpec().type === 'path') return; var b = st.getBoundingClientRect(), x = e.clientX - b.left + CHT.scene.x0 + 10, y = e.clientY - b.top + CHT.scene.y0 + 10, m = NetflowPlot.markAt(CHT.scene, x, y);
+    if (!CHT.scene || steered(chartSpec())) return; var b = st.getBoundingClientRect(), x = e.clientX - b.left + CHT.scene.x0 + 10, y = e.clientY - b.top + CHT.scene.y0 + 10, m = NetflowPlot.markAt(CHT.scene, x, y);
     if (!m) { tip.hidden = true; return; }
     tip.hidden = false; tip.textContent = m.t || ''; tip.style.left = Math.min(b.width - 200, e.clientX - b.left + 14) + 'px'; tip.style.top = (e.clientY - b.top + 14) + 'px';
   });

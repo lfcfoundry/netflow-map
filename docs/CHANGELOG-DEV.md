@@ -4,6 +4,17 @@ Copyright (c) 2026 LFC Foundry. MIT License.
 
 What changed in each build, newest first, for developers, in three depths: Quick (what changed and whether saved files, saved layouts or settings are affected), Details (where it lives, numbers with the browser named) and Deep (design reasons, tests, what was tried). People who use the app read CHANGELOG.md. Builds are stamped `year.month.day.HHMM` (US Eastern). Builds before 2026.10.26 are backfilled from the build log; their Details give the browsers each build was tested in, and docs/BENCHMARKS.md holds the measurements.
 
+## 2026.12.24.1701 · Line up the pattern
+
+### Quick
+No format change. A new chart kind in the Charts tab, and a new example on the Data tab (bikes on a Seattle bridge by the hour, 20 weeks of 2013, public domain).
+
+### Details
+`src/app/38-pattern.js`: every number of a column is a colored square, in order; dragging sideways changes how many fit in a row. A button finds the row lengths that fit a repeating pattern and says so when there are none. At phone size a picture takes 1 to 2 ms at 60 FPS in ungoogled Chromium 156 and Firefox 158. With 300,000 rows, opening the chart holds the page about 0.25 s, the same as the histogram.
+
+### Deep
+`test/pattern.test.js`. In trials the finder found 32 of 32 planted patterns and claimed one in 1 of 180 tables that had none.
+
 ## 2026.12.24.1658 · Drag through time, and the 5,000-file limit holds for dropped folders
 
 ### Quick

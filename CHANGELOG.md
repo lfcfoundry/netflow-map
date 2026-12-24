@@ -8,6 +8,7 @@ Tested one browser at a time in Firefox 158.0, ungoogled-chromium 156.0.8078.79 
 
 ## December 24
 
+- New in the Charts tab (2026.12.24.1701): Line up the pattern. Every number is a colored square, in order. Drag sideways, and when a row is as long as a pattern that repeats, the stripes stand up. Try the bikes example, or any table with dates and numbers.
 - New in the Charts tab (2026.12.24.1658): Drag through time. Each dot is an item placed by two numbers. Pull one along its own line and every dot moves through the years. Try the example of 183 countries, or open your own table with columns named by year or one row for each item and year.
 - Fixed (2026.12.24.1658): dropping a folder with more than 5,000 files read every one of them, which could freeze the page. It now stops at 5,000 and says so.
 - Alike tab (2026.12.24.1654): the Grid now arrives mixed up and sorts itself, rows first and then columns, so you see the blocks form. Its squares follow Color by, and the line under it says what a row, a column and a square are.
