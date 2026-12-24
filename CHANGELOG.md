@@ -8,7 +8,8 @@ Tested one browser at a time in Firefox 158.0, ungoogled-chromium 156.0.8078.79 
 
 ## December 24
 
-- New Alike tab (2026.12.24.0042): see which items in a map are alike, as a network or as a grid, and why. Choose what counts (concepts, language, nouns, features, facts, or single columns) and the picture changes in about 0.02 s. The file grows from 2.4 to 4.8 MB for the word lists; the app is ready as fast as before.
+- New Alike tab (2026.12.24.0051): see which items in a map are alike, as a network or as a grid, and why. Choose what counts (concepts, language, nouns, features, facts, or single columns) and the picture changes in about 0.02 s. The file grows from 2.4 to 4.8 MB for the word lists; the app is ready as fast as before.
+- Fixed: the bundled packing library could read text back wrong for some patterned columns (like user-405-1) after unpacking another column in the same page (2026.12.24.0025). Our test: 44 of 240 cases wrong before, 0 after.
 
 ## December 23
 
