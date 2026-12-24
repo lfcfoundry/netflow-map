@@ -26,7 +26,7 @@
     for (var k in row) { var v = row[k]; if (bigWhole(v)) return true; if (Array.isArray(v)) for (var i = 0; i < v.length; i++) if (bigWhole(v[i])) return true; }
     return false;
   }
-  /* Pack one piece. The packer (memory-compression 4.2.4) can round such numbers when they share a column with short decimals like 12.5 (123456789 came back as 123456792), and a few of them slip past the sample check in finish(),
+  /* Pack one piece. The packer (vendor/memory-compression.js) can round such numbers when they share a column with short decimals like 12.5 (123456789 came back as 123456792), and a few of them slip past the sample check in finish(),
      so every link that holds one is read back and compared here. A difference throws, and the caller then leaves the whole list as it is. Pieces without such numbers cost only the look. */
   function packPiece(MC, rows) {
     var u8 = MC.pack(rows, { mode: 'fast' }), back = null, i;

@@ -4,6 +4,23 @@ Copyright (c) 2026 LFC Foundry. MIT License.
 
 What changed in each build, newest first, for developers, in three depths: Quick (what changed and whether saved files, saved layouts or settings are affected), Details (where it lives, numbers with the browser named) and Deep (design reasons, tests, what was tried). People who use the app read CHANGELOG.md. Builds are stamped `year.month.day.HHMM` (US Eastern). Builds before 2026.10.26 are backfilled from the build log; their Details give the browsers each build was tested in, and docs/BENCHMARKS.md holds the measurements.
 
+## 2026.12.24.1047 · Line up, calm names, a tour with one pattern
+
+### Quick
+`S.V.alike.mode` can now be `line`; older builds read it as the network. No other saved format changes.
+
+### Details
+`src/app/38-lineup.js` (`LineUp`): one layer for each year that the number columns are named by, or a single layer. The value is the plain average of the picked columns of that year. Dots stack in columns; the place in the stack, the value and the strength are worked out from the year slider alone, so sliding back and forth gives the same picture. All years puts the layers on a floor seen from a turning camera that always fits the picture, with a line through each group's average and a thin line for each item.
+`src/app/38-labels.js` (`NamePlates`): decides about names every 160 ms instead of every frame, never moves one to another side while it is shown, and lets go of one only when a more important name meets it now or will within half a second. Letters fade in from the left, five at a time.
+`src/app/39-alike.js`: `follow()` moves the drawn dots after the worked-out places on a critically damped spring; lines and dots fade; items a condition leaves out are drawn at 13%.
+`docs/testers/alike.html`: the tour uses Line up, All years, conditions, the network in 2D and 3D, the grid and the House.
+
+### Deep
+Counted by watching every name drawn on the network while eleven years play, 443 x 760, Chromium 156, 24 s: 30 names a second appeared at full strength in one frame and 32 vanished before, 0 and 0 after; names that moved over 14 px in one frame fell from 6.9 to 0.5 a second. The cost is fewer names at once, 18 before and 14 after. On the label research recorder (fixed clock) the average is 10 names and 0.25 touching pairs a frame; deciding only when names already touch showed 11 names and 0.78 pairs. Ideas taken from the research: Been, Daiches and Yap 2006 (a name should not come and go) and Vaaraniemi and others 2012 (steady beats perfect).
+The network's three lines for each senator hide how far apart the two parties are, since two groups 40 or 90 points apart both read as two clusters. A line with real distances shows it.
+
+**Movement, checked by stepping the page's clock 1/60 s at a time and comparing every picture of the tour** (Chromium 156, 443 x 760, 5,584 pictures): Play used to come to a full stop at every year and now flows through, slowing near each one. When a condition took out the first group, the average line jumped onto the other group's place (53,625 points of the picture changed in one step): an average now belongs to its group, and stacks, averages and dimming slide. Switching between Network and 3D moved every dot at once (21,054 points): they now glide for 0.9 s. Cameras ride a spring that sets off gently and takes the same time at any frame rate; before, they moved a fixed share per frame.
+
 ## 2026.12.24.1015 · The last good copy of a big map stays until the new one is stored
 
 ### Quick
@@ -14,7 +31,6 @@ No format change. A big map saved by an older build opens as before.
 
 ### Deep
 The old order was chosen so that an older map never came back as if it were current. Losing the whole map is worse than being one change behind, and the "too big" notice still says when a save failed.
-
 ## 2026.12.24.1001 · Large link amounts stay exact in a parked layout
 
 ### Quick
@@ -24,7 +40,7 @@ No change to saved files, layouts or settings.
 `src/layout-park.js`: `packPiece()` reads back and compares every link that holds a whole number past 16,777,216 before the originals are let go. If one differs, the list stays unpacked, as before for any other difference. In a 24,000-link map with 23 such widths among 12.5, 100, 7.25 and 3, all 23 came back changed in Chromium 156 and Firefox 158 before, none after. The graph's own links and a `.lfc` file round trip matched in both.
 
 ### Deep
-memory-compression 4.2.4 keeps a column of short decimals as 32-bit floats and lets whole numbers up to 2,147,483,647 through that test. `finish()` compared about 400 sampled links, so a handful of large ones slipped past it. Maps where many links hold such numbers were already refused. The module's own fix ships separately; this check stays as a second guard.
+The bundled memory-compression keeps a column of short decimals as 32-bit floats and lets whole numbers up to 2,147,483,647 through that test. `finish()` compared about 400 sampled links, so a handful of large ones slipped past it. Maps where many links hold such numbers were already refused. The module's own fix ships separately; this check stays as a second guard.
 
 ## 2026.12.24.0940 · Alike in 3D, zooms, conditions, sixty years of the Senate
 

@@ -7,7 +7,7 @@ const MAP = {
   'src/app/10-data.js': ['data', '1', '2', '3'], 'src/app/20-nodes.js': ['data', '1', '2', '3'],
   'src/app/30-map.js': ['views', 'moves', 'big', 'turn3d', '6', 'pan'], 'src/app/32-interact.js': ['views', '7'],
   'src/app/33-sankey.js': ['views', '5'], 'src/app/34-minimap.js': ['views'], 'src/app/35-rail.js': ['views', 'states', '7'],
-  'src/app/39-alike.js': ['alike'], 'src/alike.js': ['alike'], 'src/alike-worker.js': ['alike'], 'vendor/lfc-similar.js': ['alike'],
+  'src/app/38-labels.js': ['alike'], 'src/app/38-lineup.js': ['alike'], 'src/app/39-alike.js': ['alike'], 'src/alike.js': ['alike'], 'src/alike-worker.js': ['alike'], 'vendor/lfc-similar.js': ['alike'],
   'src/app/36-look.js': ['colors', '1'], 'src/app/40-states.js': ['states'],
   'src/app/50-check.js': ['itself', 'states', '8'], 'src/app/60-advanced.js': ['itself', 'states', '8'], 'src/app/61-sim.js': ['states', '8'], 'src/app/62-tune.js': ['itself', '8'],
   'src/app/70-export.js': ['views', 'states', '4'], 'src/app/72-gif.js': ['states', '4'], 'src/app/76-svg.js': ['views', '4'],

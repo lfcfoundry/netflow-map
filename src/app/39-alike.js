@@ -7,8 +7,8 @@ var ALIKE = (function () {
   var LEVEL = ['Off', 'A little', 'Normal', 'A lot'], AMT = [0, .4, 1, 2.5], CUT = [.8, .9, .95, .98, .99], CUTS = ['very loose', 'loose', 'normal', 'strict', 'very strict'], LIMIT = 800, K = 60;
   var SAY = { concepts: 'what the words mean', language: 'how the text is worded', nouns: 'things and names mentioned', features: 'values in common', facts: 'numbers that are close', links: 'linked to the same items' };
   var root = null, el = {}, W = null, map = null, R = null, key = 0, C = null, mode = 'net', cur = {}, F = [], f = 0, zoom = null, pick = null, dot = -1, geo = null, X = null, L = [], keep = null, hueOf = null, HUE = HUE_L;
-  var heat = 0, raf = 0, view = null, cam = { k: 1, x: 0, y: 0 }, named = new Set(), before = null, want = null, busy = false, turn = 0, asked = null, rounds = [], axes = null, playT = 0, dye = null, restT = 0, askAt = 0, widths = new Map(), laid = false, doneTurn = 0;
-  var yaw = .5, tilt = .35, spin = false, view3 = null, goal = null, fam = null, conds = [], where = [], filterMs = 0;   /* the 3D view's angle; where the camera is heading (a list of items, empty for all of them); the family looked at; the conditions */
+  var heat = 0, raf = 0, view = null, cam = { k: 1, x: 0, y: 0 }, before = null, want = null, busy = false, turn = 0, asked = null, rounds = [], axes = null, playT = 0, dye = null, restT = 0, askAt = 0, widths = new Map(), laid = false, doneTurn = 0;
+  var yaw = .5, tilt = .35, spin = false, view3 = null, goal = null, fam = null, conds = [], where = [], filterMs = 0, line = null, plates = null, frameAt = 0, lineCol = '', frameMs = 16, morph = null, famU = 0, famWas = null, camV = [0, 0, 0], viewV = [0, 0, 0, 0], view3V = [0, 0, 0, 0, 0];   /* the 3D view's angle; where the camera is heading (a list of items, empty for all of them); the family looked at; the conditions */
   var defaults = function () { return { w: {}, feat: null, fact: null, min: .95, per: 3, dye: '' }; };
   var cap1 = function (s) { s = String(s); return s.charAt(0).toUpperCase() + s.slice(1); }, short = function (k) { return String(k).replace(/ \(.*/, ''); }, bare = function (k) { return String(k).replace(/ \((%|\$|sq km)\)/, ''); };
   var midway = function (s) { return /^.[A-Z0-9]/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1); };   /* mid-sentence: Passage 2017 becomes passage 2017, GDP stays */
@@ -55,7 +55,7 @@ var ALIKE = (function () {
   /* ---------------------------------------------------------------- the worker and its word lists, unpacked on first use */
   function un(id) { var s = $(id).textContent, b = typeof Uint8Array.fromBase64 === 'function' ? Uint8Array.fromBase64(s) : Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer(); }
   function begin() {
-    stopWorker(); stopPlay(); key++; var my = key; map = gather(); R = null; busy = false; want = null; cur = {}; X = null; pick = null; dot = -1; zoom = null; keep = null; before = null; L = []; conds = []; fam = null; goal = null; spin = false; view3 = null; laid = false;
+    stopWorker(); stopPlay(); key++; var my = key; map = gather(); R = null; busy = false; want = null; cur = {}; X = null; pick = null; dot = -1; zoom = null; keep = null; before = null; L = []; conds = []; fam = null; goal = null; spin = false; view3 = null; laid = false; plates = NamePlates(); line = null;
     var n = map.nodes.length; el.body.hidden = true; el.wait.hidden = false; el.wait.textContent = '';
     if (n < 5) { el.wait.append(h('p', null, map.total ? 'Comparing needs at least 5 ' + many() + '. This map has ' + map.total + '.' : 'Bring in some data first, and this tab shows which ' + many() + ' are alike.'), h('button', { class: 'primary', onclick: function () { showTab('data'); } }, 'Go to Data')); return; }
     var byLinks = map.links.length > 0 && map.cols.every(function (c) { return /^(group|label)$/i.test(c[0]) || c[0] === word('Group'); }); if (byLinks) map.cols = []; if (!byLinks && !map.cols.length) { el.wait.append(h('p', null, 'There is nothing to compare yet: the ' + many() + ' have no columns and no links.')); return; }
@@ -104,12 +104,12 @@ var ALIKE = (function () {
   function store() { S.V.alike = { mode: mode, w: C.w, feat: C.feat, fact: C.fact, min: C.min, per: C.per, dye: C.dye }; saveView(); }
   function recall() {   /* saved text can say anything: take only what fits this map */
     var v = S.V && S.V.alike, c = defaults(); if (!isPlain(v)) { C = c; return; }
-    if (['grid', 'net', 'deep'].indexOf(v.mode) >= 0) mode = v.mode;
+    if (['grid', 'net', 'deep', 'line'].indexOf(v.mode) >= 0) mode = v.mode;
     if (isPlain(v.w)) R.on.forEach(function (k) { if (own(v.w, k) && [0, 1, 2, 3].indexOf(v.w[k]) >= 0) c.w[k] = v.w[k]; });
     [['feat', R.feat], ['fact', R.fact]].forEach(function (q) { if (Array.isArray(v[q[0]])) { var l = v[q[0]].filter(function (x) { return q[1].indexOf(x) >= 0; }); if (l.length && l.length < q[1].length) c[q[0]] = l; } });
     if (CUT.indexOf(v.min) >= 0) c.min = v.min; if ([1, 2, 3, 4, 5, 6].indexOf(v.per) >= 0) c.per = v.per; if (typeof v.dye === 'string') c.dye = v.dye; C = c;
   }
-  function set(fn, quiet) { before = quiet ? null : cur.P; fn(); pick = null; dot = -1; fam = null; goal = null; zoom = null; store(); panel(); ask(); }
+  function set(fn, quiet) { before = quiet ? null : cur.P; fn(); relined(); pick = null; dot = -1; fam = null; goal = null; zoom = null; store(); panel(); ask(); }
   function only(k, col) { return function () { C.w = {}; R.on.forEach(function (x) { C.w[x] = x === k ? 2 : 0; }); C.feat = C.fact = null; if (col && colsOf(k).length > 1) C[k === 'features' ? 'feat' : 'fact'] = [col]; }; }
   function every() { C.w = {}; C.feat = C.fact = null; }
   function ask() {   /* works it out again in the background; only the newest choice counts */
@@ -167,7 +167,7 @@ var ALIKE = (function () {
     return out.join(' ');
   }
   function head() {
-    fam = null; if (conds.length && !X.ids.length && !X.lone.length) { say('Nothing meets ' + (conds.length > 1 ? 'all of these conditions.' : 'this condition.')); return; }
+    fam = null; if (mode === 'line') { if (line) lineWord(); return; } if (conds.length && !X.ids.length && !X.lone.length) { say('Nothing meets ' + (conds.length > 1 ? 'all of these conditions.' : 'this condition.')); return; }
     /* the biggest pattern on screen, or else whose closest match changed the most, among matches that are drawn */
     var Q = cur.P, n = R.n, w = by(), t = '', d = map.deg, g = [0];
     if (before) { for (var i = 0; i < n; i++) { if (keep && !keep[i]) continue; var a = best(before, i), b = best(Q, i); if (a < 0 || b < 0 || a === b || Q[i * n + b] < C.min) continue; var s = (Q[i * n + b] - Math.max(0, Q[i * n + a])) * Math.log(2 + d[i]) * Math.log(2 + d[b]) * Math.log(2 + d[a]); if (s > g[0]) g = [s, i, a, b]; } if (g[0] > 0) t = nm(g[1]) + ' is now closest to ' + nm(g[3]) + ', not ' + nm(g[2]) + '.'; }
@@ -194,7 +194,7 @@ var ALIKE = (function () {
   /* ---------------------------------------------------------------- the network */
   function relink(move) {
     var n = R.n, was = X.deg.slice(), i; L = AlikeLines(cur.P, n, C.per, C.min, keep); X.deg.fill(0); L.forEach(function (l) { X.deg[l[0]]++; X.deg[l[1]]++; });
-    for (i = 0; i < n; i++) if (X.deg[i] && !was[i]) { var x = 0, y = 0, x3 = 0, y3 = 0, z3 = 0, m = 0; near(i).forEach(function (_, j) { if (was[j]) { x += X.xy[j * 2]; y += X.xy[j * 2 + 1]; x3 += X.q[j * 3]; y3 += X.q[j * 3 + 1]; z3 += X.q[j * 3 + 2]; m++; } }); if (m) { X.xy[i * 2] = x / m + (i % 7 - 3) * 6; X.xy[i * 2 + 1] = y / m + (i % 5 - 2) * 6; X.q[i * 3] = x3 / m + (i % 7 - 3) * 6; X.q[i * 3 + 1] = y3 / m + (i % 5 - 2) * 6; X.q[i * 3 + 2] = z3 / m + (i % 3 - 1) * 9; } }
+    for (i = 0; i < n; i++) if (X.deg[i] && !was[i]) { var x = 0, y = 0, x3 = 0, y3 = 0, z3 = 0, m = 0; near(i).forEach(function (_, j) { if (was[j]) { x += X.xy[j * 2]; y += X.xy[j * 2 + 1]; x3 += X.q[j * 3]; y3 += X.q[j * 3 + 1]; z3 += X.q[j * 3 + 2]; m++; } }); if (m) { X.xy[i * 2] = x / m + (i % 7 - 3) * 6; X.xy[i * 2 + 1] = y / m + (i % 5 - 2) * 6; X.q[i * 3] = x3 / m + (i % 7 - 3) * 6; X.q[i * 3 + 1] = y3 / m + (i % 5 - 2) * 6; X.q[i * 3 + 2] = z3 / m + (i % 3 - 1) * 9; } if (!(X.t[i] < 1)) snap(i); }
     wire(); if (move) wake(1); counts();
   }
   function counts() {
@@ -202,7 +202,19 @@ var ALIKE = (function () {
     el.count.textContent = nfmt(L.length) + ' lines join ' + nfmt(n - lone) + ' of ' + nfmt(n) + ' ' + many() + '.' + (lone ? ' The ' + (lone === 1 ? 'other one is' : 'other ' + nfmt(lone) + ' are') + ' not this alike to any.' : '') + (map.total > R.n ? ' Compared: the ' + nfmt(R.n) + ' with the most links, of ' + nfmt(map.total) + '.' : '');
   }
   function near(i) { var s = new Map(); L.forEach(function (l) { if (l[0] === i) s.set(l[1], l[2]); else if (l[1] === i) s.set(l[0], l[2]); }); return s; }
-  function wire() { X.ids = []; X.lone = []; for (var i = 0; i < R.n; i++) if (!keep || keep[i]) { if (X.deg[i]) { X.at[i] = X.ids.length; X.ids.push(i); } else X.lone.push(i); } X.lone.sort(function (a, b) { return map.deg[b] - map.deg[a]; }); X.pairs = new Int32Array(L.length * 2); L.forEach(function (l, k) { X.pairs[k * 2] = X.at[l[0]]; X.pairs[k * 2 + 1] = X.at[l[1]]; }); X.sub = new Float64Array(X.ids.length * 2); X.sub3 = new Float64Array(X.ids.length * 3); X.ver++; }
+  function wire() { X.ids = []; X.lone = []; for (var i = 0; i < R.n; i++) if (!keep || keep[i]) { if (X.deg[i]) { X.at[i] = X.ids.length; X.ids.push(i); } else X.lone.push(i); } X.lone.sort(function (a, b) { return map.deg[b] - map.deg[a]; }); X.pairs = new Int32Array(L.length * 2); L.forEach(function (l, k) { X.pairs[k * 2] = X.at[l[0]]; X.pairs[k * 2 + 1] = X.at[l[1]]; }); X.wire.forEach(function (l) { l.on = false; }); L.forEach(function (l) { var q = l[0] * R.n + l[1], o = X.wire.get(q); if (o) { o.on = true; o.s = l[2]; } else X.wire.set(q, { i: l[0], j: l[1], s: l[2], a: 0, on: true }); }); X.sub = new Float64Array(X.ids.length * 2); X.sub3 = new Float64Array(X.ids.length * 3); X.ver++; }
+  /* What is drawn glides after the worked-out places on a soft spring (no overshoot), so nothing shakes. Dots and lines fade in and out. */
+  function follow(dt) {   /* a new line waits until both of its dots are nearly in place, so a change never flashes a web of long lines */
+    var calm = function (i) { return !keep || Math.abs(B[i * D] - A[i * D]) + Math.abs(B[i * D + 1] - A[i * D + 1]) < 9 && heat < .45; };
+    var D = mode === 'deep' ? 3 : 2, A = D === 3 ? X.q : X.xy, B = D === 3 ? X.g3 : X.g2, V = D === 3 ? X.v3 : X.v2, n = R.n, mv = false, i, d, k, w = 7.5, h = dt / 1000, e = Math.exp(-w * h), want, fade = 1 - Math.exp(-dt / 170);
+    for (i = 0; i < n; i++) {
+      var on = !keep || keep[i]; want = on ? 1 : conds.length && !(X.gone && X.gone[i]) ? .13 : 0; if (Math.abs(want - X.al[i]) > .01) { X.al[i] += (want - X.al[i]) * fade; mv = true; } else X.al[i] = want;
+      for (d = 0; d < D; d++) { k = i * D + d; var x = B[k] - A[k], c = V[k] + w * x; B[k] = A[k] + (x + c * h) * e; V[k] = (V[k] - w * c * h) * e; if (on && X.deg[i] && Math.abs(B[k] - A[k]) > .35) mv = true; }
+    }
+    X.wire.forEach(function (l, key) { want = l.on ? 1 : 0; if (Math.abs(want - l.a) > .02) { if (!want || l.a > .3 || calm(l.i) && calm(l.j)) l.a += (want - l.a) * fade; mv = true; } else { l.a = want; if (!want) X.wire.delete(key); } });
+    return mv;
+  }
+  function snap(i) { for (var d = 0; d < 3; d++) { X.g3[i * 3 + d] = X.q[i * 3 + d]; X.v3[i * 3 + d] = 0; if (d < 2) { X.g2[i * 2 + d] = X.xy[i * 2 + d]; X.v2[i * 2 + d] = 0; } } }
   /* Places: the engine's own Force rounds, a gentle one at a time from where the dots already are, so a change glides. */
   function round(hot) {
     var l = X.ids, m = l.length, pull = 1 - .012 * Math.min(1, hot * 2), a, d, D = mode === 'deep' && laid ? 3 : 2, A = D === 3 ? X.q : X.xy, B = D === 3 ? X.sub3 : X.sub; if (!m) return;
@@ -211,97 +223,98 @@ var ALIKE = (function () {
     for (a = 0; a < m; a++) for (d = 0; d < D; d++) A[l[a] * D + d] = B[a * D + d] * pull;
   }
   /* 3D starts from the flat picture with a little depth, and the same rounds pull it apart. */
-  function deepen() { if (X.isDeep) return; X.isDeep = true; for (var i = 0; i < R.n; i++) { X.q[i * 3] = X.xy[i * 2]; X.q[i * 3 + 1] = X.xy[i * 2 + 1]; X.q[i * 3 + 2] = (X.rnd() - .5) * K; } }
+  function deepen() { if (X.isDeep) return; X.isDeep = true; for (var i = 0; i < R.n; i++) { X.q[i * 3] = X.xy[i * 2]; X.q[i * 3 + 1] = X.xy[i * 2 + 1]; X.q[i * 3 + 2] = (X.rnd() - .5) * K; snap(i); } }
   function place(then) {   /* the first layout, worked out in short turns so the page stays responsive */
-    var n = R.n, s = 11; X = { t: new Float32Array(n), xy: new Float64Array(n * 2), at: new Int32Array(n), m: new Float64Array(n), sub: null, deg: new Int32Array(n), ids: [], lone: [], pairs: null, sx: new Float32Array(n), sy: new Float32Array(n), q: new Float64Array(n * 3), sub3: null, bx: new Float32Array(n), by: new Float32Array(n), far: new Float32Array(n), size: new Float32Array(n).fill(1), ver: 0, seen: {}, isDeep: false, rnd: function () { s = s * 16807 % 2147483647; return s / 2147483647; } };
+    var n = R.n, s = 11; X = { t: new Float32Array(n), xy: new Float64Array(n * 2), at: new Int32Array(n), m: new Float64Array(n), sub: null, deg: new Int32Array(n), ids: [], lone: [], pairs: null, sx: new Float32Array(n), sy: new Float32Array(n), q: new Float64Array(n * 3), sub3: null, bx: new Float32Array(n), by: new Float32Array(n), far: new Float32Array(n), size: new Float32Array(n).fill(1), ver: 0, seen: {}, isDeep: false, g2: new Float64Array(n * 2), v2: new Float64Array(n * 2), g3: new Float64Array(n * 3), v3: new Float64Array(n * 3), al: new Float32Array(n), wire: new Map(), gone: null, ox: new Float32Array(n).fill(-99), oy: new Float32Array(n), lx: new Float32Array(n).fill(-1), ly: new Float32Array(n), strip: -1, rnd: function () { s = s * 16807 % 2147483647; return s / 2147483647; } };
     cur.order.forEach(function (i, q) { var a = q / n * 6.2832, r = K * Math.sqrt(n / 171) * (4 + 2 * (q % 3)); X.xy[i * 2] = r * Math.cos(a); X.xy[i * 2 + 1] = r * Math.sin(a); });
-    relink(false); var turns = n > 400 ? 160 : 260, q = 0, my = key; (function some() { if (my !== key || !X) return; var t = performance.now(); while (q < turns && performance.now() - t < 7) round(1.2 * Math.pow(.02, q++ / turns)); if (q < turns) setTimeout(some, 0); else then(); })();
+    relink(false); var turns = n > 400 ? 160 : 260, q = 0, my = key; (function some() { if (my !== key || !X) return; var t = performance.now(); while (q < turns && performance.now() - t < 7) round(1.2 * Math.pow(.02, q++ / turns)); if (q < turns) setTimeout(some, 0); else { for (var i = 0; i < R.n; i++) snap(i); then(); } })();
   }
   function wake(t) { heat = Math.max(heat, t); if (mode !== 'grid' && !raf && S.tab === 'alike' && X) raf = requestAnimationFrame(tick); }
   function tick() {
-    raf = 0; if (mode === 'grid' || S.tab !== 'alike' || !X) return; var t = performance.now(); if (spin) yaw += Math.min(.05, (t - (tick.at || t)) * .0004); tick.at = t; X.seen[mode] = X.ver;
+    raf = 0; if (mode === 'grid' || S.tab !== 'alike' || !X) return; var t = performance.now(); if (spin) yaw += Math.min(.05, (t - (tick.at || t)) * .0004); tick.at = t; X.seen[mode] = X.ver; if (mode === 'line') heat = 0;
     if (heat > .004) { round(.55 * heat); if (performance.now() - t < 4) round(.55 * heat); heat *= .955; } else heat = 0;   /* a second round only when the first was quick */
     var moving = paint(); rounds.push(performance.now() - t); if (rounds.length > 600) rounds.shift(); if (heat || moving || spin) raf = requestAnimationFrame(tick); else tick.at = 0;
   }
   function width(c, s, font) { var k = font + s, w = widths.get(k); if (w === undefined) { c.font = font; widths.set(k, w = c.measureText(s).width); if (widths.size > 6000) widths.clear(); } return w; }
   /* A name is drawn once, with its outline, into a small picture that later frames copy: writing outlined text every frame was the slowest part of a moving network. */
-  var names = new Map();
-  function sprite(font, text, w, z, ink, bg, soft, dpr) {
-    var k = font + '|' + ink + bg + dpr + '|' + text, s = names.get(k); if (s) return s;
-    if (names.size > 1500) names.clear(); s = document.createElement('canvas'); s.width = Math.ceil((w + 8) * dpr); s.height = Math.ceil(z * 2 * dpr);
-    var c = s.getContext('2d'); c.scale(dpr, dpr); c.font = font; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 3.5; c.strokeStyle = bg; c.strokeText(text, 4, z); c.fillStyle = ink; c.globalAlpha = soft; c.fillText(text, 4, z); names.set(k, s); return s;
-  }
-  function sizeOf() { var phone = innerWidth <= 820, w = el.nbox.clientWidth, H = root.clientHeight; return { phone: phone, w: w, h: phone ? Math.round(Math.min(H * .56, w * 1.05)) : Math.max(380, H - 160) }; }
+  function sizeOf() { var phone = innerWidth <= 820, w = el.nbox.clientWidth, H = root.clientHeight; return { phone: phone, w: w, h: root.dataset.full ? Math.max(240, H - (mode === 'line' ? 78 : 22)) : phone ? Math.round(Math.min(H * .56, w * 1.05)) : Math.max(380, H - 160) }; }
   function fit(cv, w, h2) { var d = Math.max(1, window.devicePixelRatio || 1), a = Math.round(w * d), b = Math.round(h2 * d); if (cv.width !== a || cv.height !== b) { cv.style.width = w + 'px'; cv.style.height = h2 + 'px'; cv.width = a; cv.height = b; return true; } return false; }
   function colors() { var s = getComputedStyle(document.documentElement), g = function (k) { return s.getPropertyValue(k).trim(); }; var dark = themeName() === 'dark'; HUE = dark ? HUE_D : HUE_L; return { fg: g('--fg'), bg: g('--bg'), muted: g('--muted'), cell: dark ? '#e8ebf2' : '#1d2330', on: dark ? '#0d1220' : '#fff' }; }
   function paint() {
     var z = sizeOf(), phone = z.phone, w = z.w, h2 = z.h, cv = el.net, dpr = Math.max(1, window.devicePixelRatio || 1), c = cv.getContext('2d'), co = colors(), n = R.n, moving = false, i, q; if (w < 40) return false;
-    if (fit(cv, w, h2)) view = null;
+    if (fit(cv, w, h2)) { view = null; if (line) line.redo(); }
+    var now = performance.now(), dt = Math.min(50, now - frameAt || 16); frameAt = now; frameMs = dt;
+    if (mode === 'line') { c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h2); moving = chase(w, h2, 0, 0) || moving; moving = line.paint(c, { w: w, h: h2, dpr: dpr, now: now, phone: phone, cam: cam, co: co, hot: dot }) || moving; if (!playT && !dot0()) lineWord(); cv.setAttribute('aria-label', el.h.textContent); return moving; }
+    if (follow(dt)) moving = true;
     /* the row of items that are not this alike to any */
     var fam = 'px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif', fs = phone ? 11 : 12.5, sf = fs + fam, slot = new Map(), strip = 0, more = null, lead = 'Not this alike to any:'; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h2);
     if (X.lone.length) {
-      var lines = [[]], x0 = width(c, lead, sf) + 18, left = 0, rowsMax = phone ? 2 : 3;
-      X.lone.forEach(function (i) { if (left) { left++; return; } var wd = width(c, nm(i), sf) + 24; if (x0 + wd > w - 60 && lines[lines.length - 1].length) { if (lines.length === rowsMax) { left = 1; return; } lines.push([]); x0 = 6; } lines[lines.length - 1].push([i, x0 + 5]); x0 += wd; });
+      var lines = [[]], x0 = width(c, lead, sf) + 18, face = { phone: phone, dpr: dpr, fg: co.fg, bg: co.bg }, left = 0, rowsMax = phone ? 2 : 3;
+      X.lone.forEach(function (i) { if (left) { left++; return; } var wd = plates.wide({ text: nm(i), ink: hue(tint(i)) }, face) + 26; if (x0 + wd > w - 60 && lines[lines.length - 1].length) { if (lines.length === rowsMax) { left = 1; return; } lines.push([]); x0 = 6; } lines[lines.length - 1].push([i, x0 + 5]); x0 += wd; });
       strip = lines.length * (fs + 9) + 8; lines.forEach(function (l, r) { l.forEach(function (s) { slot.set(s[0], [s[1], h2 - strip + 14 + r * (fs + 9)]); }); }); if (left) more = ['+' + left + ' more', x0 + 2, h2 - strip + 14 + (lines.length - 1) * (fs + 9)];
     }
-    var ids = X.ids, m = ids.length, x1 = Infinity, x2 = -Infinity, y1 = Infinity, y2 = -Infinity, H = h2 - strip, px = phone ? 26 : 58, py = phone ? 16 : 24;
-    for (q = 0; q < m; q++) { var vx = X.xy[ids[q] * 2], vy = X.xy[ids[q] * 2 + 1]; if (vx < x1) x1 = vx; if (vx > x2) x2 = vx; if (vy < y1) y1 = vy; if (vy > y2) y2 = vy; } if (!m) x1 = x2 = y1 = y2 = 0;
+    if (X.strip < 0) X.strip = strip; else if (Math.abs(strip - X.strip) > .4) { X.strip += (strip - X.strip) * .12; moving = true; } else X.strip = strip;
+    var ids = X.ids, m = ids.length, x1 = Infinity, x2 = -Infinity, y1 = Infinity, y2 = -Infinity, H = h2 - X.strip, px = phone ? 26 : 58, py = phone ? 16 : 24;
+    for (q = 0; q < m; q++) { var vx = X.g2[ids[q] * 2], vy = X.g2[ids[q] * 2 + 1]; if (vx < x1) x1 = vx; if (vx > x2) x2 = vx; if (vy < y1) y1 = vy; if (vy > y2) y2 = vy; } if (!m) x1 = x2 = y1 = y2 = 0;
     var deep = mode === 'deep', bx = X.bx, by = X.by, far = X.far, size = X.size; if (deep) moving = look3(w, H, px, py);
     var kx = Math.min(4, (w - 2 * px) / Math.max(1, x2 - x1)), ky = Math.min(4, (H - 2 * py) / Math.max(1, y2 - y1)), to = [Math.min(kx, ky * 1.35), Math.min(ky, kx * 1.35), (x1 + x2) / 2, (y1 + y2) / 2];
-    if (deep) view = null; else if (!view) view = to; else view = view.map(function (v, r) { var e = to[r] - v; if (Math.abs(e) > (r < 2 ? 1e-3 : .3)) moving = true; return v + e * .16; });
-    if (!deep) for (q = 0; q < R.n; q++) { bx[q] = (X.xy[q * 2] - view[2]) * view[0]; by[q] = (X.xy[q * 2 + 1] - view[3]) * view[1]; }
+    if (deep) view = null; else if (!view) view = to; else view = view.map(function (v, r) { if (Math.abs(to[r] - v) > (r < 2 ? 1e-3 : .3)) moving = true; return spring(v, viewV, r, to[r], 11); });
+    if (!deep) for (q = 0; q < R.n; q++) { bx[q] = (X.g2[q * 2] - view[2]) * view[0]; by[q] = (X.g2[q * 2 + 1] - view[3]) * view[1]; }
     if (chase(w, H, px, py)) moving = true;
-    var k0 = cam.k, all = ids.concat(X.lone), f0 = pick ? pick[0] : dot, N = pick ? new Map([[pick[1], 1]]) : f0 >= 0 ? near(f0) : null, sx = X.sx, sy = X.sy; sx.fill(-99); sy.fill(-99);
-    for (q = 0; q < all.length; q++) { i = all[q]; var s = slot.get(i), go = X.deg[i] ? 0 : 1; if (Math.abs(go - X.t[i]) > .004) { X.t[i] += (go - X.t[i]) * .12; moving = true; } else X.t[i] = go; if (go && (!s || cam.k > 1)) continue; var a = bx[i] * k0 + w / 2 + cam.x, b = by[i] * k0 + H / 2 + cam.y, u = X.t[i]; sx[i] = s ? a + (s[0] - a) * u : a; sy[i] = s ? b + (s[1] - b) * u : b; }
+    var k0 = cam.k, all = ids.concat(X.lone), faint = [], al = X.al, f0 = pick ? pick[0] : dot, N = pick ? new Map([[pick[1], 1]]) : f0 >= 0 ? near(f0) : null, sx = X.sx, sy = X.sy; sx.fill(-99); sy.fill(-99);
+    for (q = 0; q < all.length; q++) { i = all[q]; var s = slot.get(i), go = X.deg[i] ? 0 : 1; if (Math.abs(go - X.t[i]) > .004) { X.t[i] += (go - X.t[i]) * .12; moving = true; } else X.t[i] = go; if (go && (!s || cam.k > 1)) { X.lx[i] = -1; continue; } if (s) { if (X.lx[i] < 0) { X.lx[i] = s[0]; X.ly[i] = s[1]; } else { var ex = s[0] - X.lx[i], ey = s[1] - X.ly[i]; if (Math.abs(ex) + Math.abs(ey) > .4) moving = true; X.lx[i] += ex * .12; X.ly[i] += ey * .12; } s = [X.lx[i], X.ly[i]]; } else X.lx[i] = -1; var a = bx[i] * k0 + w / 2 + cam.x, b = by[i] * k0 + H / 2 + cam.y, u = X.t[i]; sx[i] = s ? a + (s[0] - a) * u : a; sy[i] = s ? b + (s[1] - b) * u : b; }
+    if (morph) { morph.u = Math.min(1, morph.u + dt / 900); var mu = 1 - morph.u * morph.u * (3 - 2 * morph.u); for (i = 0; i < R.n; i++) if (sx[i] > -90 && morph.x[i] > -90) { sx[i] += (morph.x[i] - sx[i]) * mu; sy[i] += (morph.y[i] - sy[i]) * mu; } if (morph.u === 1) morph = null; moving = true; }   /* flat to 3D and back: every dot glides from where it was */
+    if (keep) for (i = 0; i < R.n; i++) if (!keep[i] && al[i] > .015) { faint.push(i); sx[i] = bx[i] * k0 + w / 2 + cam.x; sy[i] = by[i] * k0 + H / 2 + cam.y; }
     if (strip && !N && cam.k === 1) { c.font = sf; c.textBaseline = 'middle'; c.textAlign = 'left'; c.fillStyle = co.muted; c.fillText(lead, 4, h2 - strip + 14); if (more) c.fillText(more[0], more[1], more[2]); }
-    var few = Math.sqrt(Math.min(1, 200 / Math.max(1, m))), r0 = (phone ? 3.4 : 4.6) * Math.max(.6, few) * Math.min(1.6, Math.sqrt(k0)), rad = function (i) { return (r0 + Math.min(phone ? 3 : 5, Math.sqrt(X.deg[i]) * (phone ? .7 : 1.1) * few)) * (deep ? size[i] : 1); }, G = fam && !N ? fam.set : null, lit = function (i) { return N ? i === f0 || N.has(i) : !G || G.has(i); };
+    if (fam) famWas = fam.set; var fu = fam ? 1 : 0; if (Math.abs(fu - famU) > .01) { famU += (fu - famU) * (1 - Math.exp(-dt / 170)); moving = true; } else famU = fu;
+    var few = Math.sqrt(Math.min(1, 200 / Math.max(1, m))), r0 = (phone ? 3.4 : 4.6) * Math.max(.6, few) * Math.min(1.6, Math.sqrt(k0)), rad = function (i) { return (r0 + Math.min(phone ? 3 : 5, Math.sqrt(X.deg[i]) * (phone ? .7 : 1.1) * few)) * (deep ? size[i] : 1); }, G = famU > 0 && !N ? famWas : null, dimmer = famU, lit = function (i) { return N ? i === f0 || N.has(i) : !G || G.has(i); };
     if (deep) all.sort(function (a, b) { return far[b] - far[a]; });   /* the nearest is drawn last */
     /* lines, gathered by look so the pen changes rarely, but each stroked by itself: one long path of many lines took WebKitGTK 28 ms a frame instead of 19 */
-    var bins = new Map(); L.forEach(function (l) { var on = N && (l[0] === f0 && N.has(l[1]) || l[1] === f0 && N.has(l[0])), s = Math.round(4 * Math.max(0, (l[2] - C.min) / (1 - C.min))), z3 = deep ? Math.round((far[l[0]] + far[l[1]]) * 1.5) : 0, dim = G && !(G.has(l[0]) && G.has(l[1])), k = (on ? 'a' : s) + '|' + z3 + (dim ? 'd' : '') + '|' + (tint(l[0]) === tint(l[1]) ? tint(l[0]) : 'x'), p = bins.get(k); if (!p) bins.set(k, p = { on: on, dim: dim, z: 1 - .22 * z3, s: s / 4, c: tint(l[0]) === tint(l[1]) ? hue(tint(l[0])) : co.fg, l: [] }); p.l.push(l); });
-    bins.forEach(function (p) { c.globalAlpha = N ? p.on ? .95 : .07 : p.dim ? .05 : (.22 + .4 * p.s) * p.z; c.strokeStyle = p.c; c.lineWidth = p.on ? 2.6 : (.7 + 1.5 * p.s) * Math.max(.6, few); p.l.forEach(function (l) { c.beginPath(); c.moveTo(sx[l[0]], sy[l[0]]); c.lineTo(sx[l[1]], sy[l[1]]); c.stroke(); }); });
+    var bins = new Map(); X.wire.forEach(function (o) { var l = [o.i, o.j, o.s, o.a]; if (sx[l[0]] < -90 || sx[l[1]] < -90) return; var on = N && (l[0] === f0 && N.has(l[1]) || l[1] === f0 && N.has(l[0])), s = Math.round(4 * Math.max(0, (l[2] - C.min) / (1 - C.min))), z3 = deep ? Math.round((far[l[0]] + far[l[1]]) * 1.5) : 0, dim = G && !(G.has(l[0]) && G.has(l[1])), aq = Math.ceil(o.a * 6), k = (on ? 'a' : s) + '|' + aq + '|' + z3 + (dim ? 'd' : '') + '|' + (tint(l[0]) === tint(l[1]) ? tint(l[0]) : 'x'), p = bins.get(k); if (!p) bins.set(k, p = { a: aq / 6, on: on, dim: dim, z: 1 - .22 * z3, s: s / 4, c: tint(l[0]) === tint(l[1]) ? hue(tint(l[0])) : co.fg, l: [] }); p.l.push(l); });
+    bins.forEach(function (p) { c.globalAlpha = p.a * (N ? p.on ? .95 : .07 : (.22 + .4 * p.s) * p.z * (p.dim ? 1 - dimmer * .85 : 1)); c.strokeStyle = p.c; c.lineWidth = p.on ? 2.6 : (.7 + 1.5 * p.s) * Math.max(.6, few); p.l.forEach(function (l) { c.beginPath(); c.moveTo(sx[l[0]], sy[l[0]]); c.lineTo(sx[l[1]], sy[l[1]]); c.stroke(); }); });
     if (pick && !L.some(function (l) { return l[0] === Math.min(pick[0], pick[1]) && l[1] === Math.max(pick[0], pick[1]); })) { c.globalAlpha = .9; c.strokeStyle = co.fg; c.lineWidth = 2; c.setLineDash([5, 5]); c.beginPath(); c.moveTo(sx[pick[0]], sy[pick[0]]); c.lineTo(sx[pick[1]], sy[pick[1]]); c.stroke(); c.setLineDash([]); }
-    for (q = 0; q < all.length; q++) { i = all[q]; if (sx[i] < -50) continue; c.globalAlpha = lit(i) ? deep && i !== f0 ? 1 - .5 * far[i] : 1 : .16; c.fillStyle = hue(tint(i)); c.beginPath(); c.arc(sx[i], sy[i], rad(i), 0, 7); c.fill(); c.lineWidth = i === f0 ? 2.5 : 1.2; c.strokeStyle = i === f0 ? co.fg : co.bg; c.stroke(); }
-    /* names: the few that matter first, then as many as fit without touching; a coarse grid keeps the touching test short */
-    var stars = new Set(cur.list.map(function (g) { return g.star; })), cell = 40, grid = new Map(), put = new Set(), addBox = function (b) { for (var gx = Math.floor(b[0] / cell); gx <= Math.floor(b[2] / cell); gx++) for (var gy = Math.floor(b[1] / cell); gy <= Math.floor(b[3] / cell); gy++) { var k = gx * 4096 + gy, l = grid.get(k); if (!l) grid.set(k, l = []); l.push(b); } };
-    var touches = function (b, i, p) { for (var gx = Math.floor(b[0] / cell); gx <= Math.floor(b[2] / cell); gx++) for (var gy = Math.floor(b[1] / cell); gy <= Math.floor(b[3] / cell); gy++) { var l = grid.get(gx * 4096 + gy); if (l) for (var z = 0; z < l.length; z++) { var o = l[z]; if (o[4] !== i && b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1] && (p < 1e3 || o[4] < 0 || lit(o[4]))) return true; } } return false; };
-    addBox([w - (deep ? 152 : 104) - (el.fit.hidden ? 0 : 50), 0, w, 48, -1]);   /* room for the zoom buttons */
-    all.forEach(function (i) { if (sx[i] > -50) addBox([sx[i] - rad(i), sy[i] - rad(i), sx[i] + rad(i), sy[i] + rad(i), i]); });
-    var order = all.filter(function (i) { return sx[i] > -50 && lit(i); }).map(function (i) { return [i === f0 || pick && i === pick[1] ? 9e3 : N ? 1e3 + N.get(i) : !X.deg[i] ? 400 : stars.has(i) ? 500 : X.deg[i] + (named.has(i) ? 6 : 0) + Math.log(1 + map.deg[i]) - (deep ? far[i] * 6 : 0), i]; }).sort(function (a, b) { return b[0] - a[0]; });
-    c.textBaseline = 'middle'; c.textAlign = 'left'; c.lineJoin = 'round';
-    order.forEach(function (o) {
-      var p = o[0], i = o[1], bigOne = p >= 500, z = phone ? bigOne ? 13.5 : 11 : bigOne ? 16 : 12.5, ft = (bigOne ? '700 ' : '') + z + fam, name = nm(i); if (name.length > 40) name = name.slice(0, 38) + '\u2026'; var tw = width(c, name, ft), r = rad(i) + 3, x = sx[i], y = sy[i], spots = p === 400 ? [[x + r, y]] : [[x + r, y], [x - r - tw, y], [x - tw / 2, y - r - z * .55], [x - tw / 2, y + r + z * .55]];
-      for (var t = 0; t < spots.length; t++) { var lx = spots[t][0], ly = spots[t][1], b = [lx - 1, ly - z * .55, lx + tw + 1, ly + z * .55, -1]; if (b[0] < 0 || b[2] > w || b[1] < 0 || b[3] > h2) continue; if (p !== 400 && touches(b, i, p)) continue; addBox(b); put.add(i); var sp = sprite(ft, name, tw, z, p === 500 ? hue(tint(i)) : co.fg, co.bg, bigOne ? 1 : .82, dpr); c.globalAlpha = 1; c.drawImage(sp, Math.round((lx - 4) * dpr) / dpr, Math.round((ly - z) * dpr) / dpr, sp.width / dpr, sp.height / dpr); break; }
+    faint.forEach(function (i) { c.globalAlpha = al[i]; c.fillStyle = hue(tint(i)); c.beginPath(); c.arc(sx[i], sy[i], rad(i), 0, 7); c.fill(); });
+    for (q = 0; q < all.length; q++) { i = all[q]; if (sx[i] < -50) continue; c.globalAlpha = al[i] * (lit(i) || !N ? (deep && i !== f0 ? 1 - .5 * far[i] : 1) * (lit(i) ? 1 : 1 - .84 * dimmer) : .16); c.fillStyle = hue(tint(i)); c.beginPath(); c.arc(sx[i], sy[i], rad(i), 0, 7); c.fill(); c.lineWidth = i === f0 ? 2.5 : 1.2; c.strokeStyle = i === f0 ? co.fg : co.bg; c.stroke(); }
+    /* names: chosen and kept steady by NamePlates (38-labels.js) */
+    var stars = new Set(cur.list.map(function (g) { return g.star; })), list = [], dots = [];
+    all.forEach(function (i) {
+      if (sx[i] < -50) { X.ox[i] = -99; return; } var sp = X.ox[i] < -90 ? 0 : Math.hypot(sx[i] - X.ox[i], sy[i] - X.oy[i]) * 1000 / dt; X.ox[i] = sx[i]; X.oy[i] = sy[i]; dots.push([sx[i], sy[i], rad(i), i]);
+      var row = !X.deg[i], p = i === f0 || pick && i === pick[1] ? 9e3 : !lit(i) && (N || fam) ? 0 : N ? 1e3 + N.get(i) : row ? 400 : stars.has(i) ? 500 : X.deg[i] * 2 + Math.log(1 + map.deg[i]) - (deep ? far[i] * 8 : 0); if (!lit(i) && (N || fam) && !(p >= 9e3)) return;
+      list.push({ id: i, x: sx[i], y: sy[i], r: rad(i), p: Math.max(.1, p), text: nm(i), ink: hue(tint(i)), big: p >= 500, sides: row ? [0] : null, hold: al[i] > .6 && (row ? X.t[i] > .97 : X.t[i] < .06), speed: sp, busy: row ? 1e9 : 1 });
     });
-    c.globalAlpha = 1; named = put; cv.setAttribute('aria-label', el.h.textContent + ' ' + el.count.textContent); return moving;
+    if (plates.draw(c, list, { w: w, h: h2, dpr: dpr, now: now, phone: phone, fg: co.fg, bg: co.bg, cap: slot.size + Math.round((phone ? 12 : 30) * Math.min(1.8, Math.sqrt(k0))), dots: dots, keepOff: [[w - (deep ? 152 : 104) - (el.fit.hidden ? 0 : 50), 0, w, 48]] })) moving = true;
+    c.globalAlpha = 1; cv.setAttribute('aria-label', el.h.textContent + ' ' + el.count.textContent); return moving;
   }
   /* 3D: every dot turned, then drawn smaller and paler the farther it is. far runs from 0 (nearest) to 1. */
   function look3(w, H, px, py) {
-    var l = X.ids, m = l.length, c = [0, 0, 0], q, i, d, r = 1, mv = false; if (!m) return false;
-    for (q = 0; q < m; q++) for (d = 0; d < 3; d++) c[d] += X.q[l[q] * 3 + d] / m;
-    for (q = 0; q < m; q++) { i = l[q] * 3; r = Math.max(r, Math.hypot(X.q[i] - c[0], X.q[i + 1] - c[1], X.q[i + 2] - c[2])); }
-    var to = [Math.min(w - 2 * px, H - 2 * py) / 2 / r, c[0], c[1], c[2], r]; if (!view3) view3 = to; else view3 = view3.map(function (v, k) { var e = to[k] - v; if (Math.abs(e) > (k ? .3 : 1e-3)) mv = true; return v + e * .16; });
+    var l = X.ids.length ? X.ids : Array.from({ length: R.n }, function (_, i) { return i; }), m = l.length, c = [0, 0, 0], q, i, d, r = 1, mv = false;   /* nothing left after the conditions: the faint rest still has a place */
+    for (q = 0; q < m; q++) for (d = 0; d < 3; d++) c[d] += X.g3[l[q] * 3 + d] / m;
+    for (q = 0; q < m; q++) { i = l[q] * 3; r = Math.max(r, Math.hypot(X.g3[i] - c[0], X.g3[i + 1] - c[1], X.g3[i + 2] - c[2])); }
+    var to = [Math.min(w - 2 * px, H - 2 * py) / 2 / r, c[0], c[1], c[2], r]; if (!view3) view3 = to; else view3 = view3.map(function (v, k) { if (Math.abs(to[k] - v) > (k ? .3 : 1e-3)) mv = true; return spring(v, view3V, k, to[k], 11); });
     var cy = Math.cos(yaw), sy = Math.sin(yaw), ct = Math.cos(tilt), st = Math.sin(tilt), R3 = view3[4], eye = R3 * 3.2;
-    for (q = 0; q < R.n; q++) { i = q * 3; var x = X.q[i] - view3[1], y = X.q[i + 1] - view3[2], z = X.q[i + 2] - view3[3], x1 = x * cy + z * sy, z1 = z * cy - x * sy, y1 = y * ct - z1 * st, z2 = z1 * ct + y * st, p = eye / Math.max(eye * .3, eye + z2); X.bx[q] = x1 * p * view3[0]; X.by[q] = y1 * p * view3[0]; X.size[q] = p; X.far[q] = Math.max(0, Math.min(1, (z2 / R3 + 1) / 2)); }
+    for (q = 0; q < R.n; q++) { i = q * 3; var x = X.g3[i] - view3[1], y = X.g3[i + 1] - view3[2], z = X.g3[i + 2] - view3[3], x1 = x * cy + z * sy, z1 = z * cy - x * sy, y1 = y * ct - z1 * st, z2 = z1 * ct + y * st, p = eye / Math.max(eye * .3, eye + z2); X.bx[q] = x1 * p * view3[0]; X.by[q] = y1 * p * view3[0]; X.size[q] = p; X.far[q] = Math.max(0, Math.min(1, (z2 / R3 + 1) / 2)); }
     return mv;
   }
+  /* one step of a soft spring without overshoot: it sets off gently, settles gently, and takes the same time at any frame rate */
+  function spring(v, V, k, to, w) { var h = frameMs / 1000, e = Math.exp(-w * h), x = v - to, c = V[k] + w * x; V[k] = (V[k] - w * c * h) * e; return to + (x + c * h) * e; }
   /* Glides the camera to a family (or, for an empty list, back to everything), and stays with it while it moves or turns. */
   function chase(w, H, px, py) {
-    if (!goal) return false; var l = goal.filter(function (i) { return X.deg[i] && (!keep || keep[i]); }), to = { k: 1, x: 0, y: 0 };
+    if (!goal) { camV = [0, 0, 0]; return false; } var l = mode === 'line' ? [] : goal.filter(function (i) { return X.deg[i] && (!keep || keep[i]); }), to = { k: 1, x: 0, y: 0 };
     if (l.length) { var mid = function (A) { var v = l.map(function (i) { return A[i]; }).sort(function (a, b) { return a - b; }), cut = Math.floor(v.length * .05); return [v[cut], v[v.length - 1 - cut]]; }, a = mid(X.bx), b = mid(X.by), k = Math.max(1, Math.min(6, (w - 4 * px) / Math.max(1, a[1] - a[0]), (H - 6 * py) / Math.max(1, b[1] - b[0]))); if (k > 1.02) to = { k: k, x: -(a[0] + a[1]) / 2 * k, y: -(b[0] + b[1]) / 2 * k }; }
     var near = Math.abs(to.k - cam.k) < .004 * to.k && Math.abs(to.x - cam.x) < .5 && Math.abs(to.y - cam.y) < .5;
-    cam = near ? to : { k: cam.k + (to.k - cam.k) * .14, x: cam.x + (to.x - cam.x) * .14, y: cam.y + (to.y - cam.y) * .14 }; if (near && !l.length) goal = null; if (el.fit.hidden !== (cam.k === 1)) { el.fit.hidden = cam.k === 1; free(); } return !near;
+    cam = near ? to : { k: spring(cam.k, camV, 0, to.k, 6), x: spring(cam.x, camV, 1, to.x, 6), y: spring(cam.y, camV, 2, to.y, 6) }; if (near) camV = [0, 0, 0]; if (near && !l.length) goal = null; if (el.fit.hidden !== (cam.k === 1)) { el.fit.hidden = cam.k === 1; free(); } return !near;
   }
   function focus(g) { pick = null; dot = -1; before = null; fam = { set: new Set(g.items), g: g }; goal = g.items.slice(); say(famName(g) + '.'); side(); wake(0); }
   function famName(g) { return g.items.length > 1 ? nm(g.star) + ' and ' + (g.items.length - 1) + ' more like it' : nm(g.star) + ', on its own'; }
   function pairUp(p) { fam = null; pick = p; say(nm(p[0]) + ' and ' + nm(p[1])); side(); asked = p; post({ i: p[0], j: p[1] }); wake(0); }
   function mates() { return Array.from(near(dot)).sort(function (a, b) { return b[1] - a[1]; }); }
-  function spot() { fam = null; var l = mates(), w = by(); say(l.length ? nm(dot) + ' is most like ' + nm(l[0][0]) + (w === 'everything' ? '' : ', comparing ' + w) + '.' : nm(dot) + ' is not this alike to any other ' + one() + '.'); side(); wake(0); }
-  function back() { if (pick && dot >= 0) { pick = null; spot(); } else { if (fam) goal = []; pick = null; dot = -1; before = null; head(); side(); wake(0); } }
+  function spot() { fam = null; var l = mates(), w = by(); if (mode === 'line') { say(nm(dot) + '.'); side(); wake(0); return; } say(l.length ? nm(dot) + ' is most like ' + nm(l[0][0]) + (w === 'everything' ? '' : ', comparing ' + w) + '.' : nm(dot) + ' is not this alike to any other ' + one() + '.'); side(); wake(0); }
+  function back() { if (mode === 'line') { dot = -1; pick = null; head(); side(); wake(0); return; } if (pick && dot >= 0) { pick = null; spot(); } else { if (fam) goal = []; pick = null; dot = -1; before = null; head(); side(); wake(0); } }
   function side() {
-    var net = mode !== 'grid', l; el.spot.hidden = !(net && (dot >= 0 || fam) && !pick); el.card.hidden = el.why.hidden = !pick; el.fams.hidden = !!pick || dot >= 0 || !!fam;
+    var net = mode !== 'grid', l; el.spot.hidden = !(net && (dot >= 0 || fam) && !pick); el.card.hidden = el.why.hidden = !pick; el.fams.hidden = mode === 'line' || !!pick || dot >= 0 || !!fam;
     if (!el.spot.hidden && fam) { var g = fam.g; mount(el.spot, [h('h3', null, famName(g)), h('p', { style: { margin: 0 } }, groupWords(g) + '.'), h('button', { onclick: function () { dot = g.star; goal = null; spot(); } }, 'Closest matches of ' + nm(g.star)), g.items.length > 1 ? h('button', { onclick: function () { conds.push({ set: fam.set, name: famName(g) }); filter(); } }, 'Show only these ' + g.items.length) : null].filter(Boolean)); }
     else if (!el.spot.hidden) { l = mates(); mount(el.spot, [h('h3', null, l.length ? 'Closest to ' + nm(dot) : nm(dot))].concat(l.map(function (q) { return h('button', { class: 'mate', onclick: function () { pairUp([dot, q[0]]); } }, [h('i', { style: { background: hue(tint(q[0])) } }), h('span', null, nm(q[0])), h('small', null, 'See why \u203a')]); })).concat([h('button', { onclick: function () { var id = map.nodes[dot].id; showTab('map'); setSel([id]); } }, 'Show ' + nm(dot) + ' on the map')])); }
-    if (net) { mount(el.hint2, pick || dot >= 0 || fam ? h('button', { onclick: back }, '\u2039 Back to all') : h('span', null, T('Click', 'Tap') + ' a dot for its closest matches, or a line to see why two are alike.' + (mode === 'deep' ? ' Drag to turn it.' + T(' Scroll to zoom.', ' Pinch to zoom.') : T(' Scroll to zoom, drag to move.', ' Pinch to zoom.')))); if (!pick && dot < 0 && !fam) fams(); }
+    if (net) { mount(el.hint2, pick || dot >= 0 || fam ? h('button', { onclick: back }, '\u2039 Back to all') : h('span', null, T('Click', 'Tap') + (mode === 'line' ? ' a dot to follow it through the years.' : ' a dot for its closest matches, or a line to see why two are alike.') + (mode === 'deep' || turns() ? ' Drag to turn it.' + T(' Scroll to zoom.', ' Pinch to zoom.') : T(' Scroll to zoom, drag to move.', ' Pinch to zoom.')))); if (!pick && dot < 0 && !fam) fams(); }
   }
 
   /* ---------------------------------------------------------------- the choices */
@@ -347,7 +360,7 @@ var ALIKE = (function () {
     var by = c === '' ? null : c === '*' ? null : c; dye = null; C.dye = c; if (c !== '') { var m = new Map(), val = []; for (var i = 0; i < R.n; i++) { var v = by === null ? map.nodes[i].group : (R.parts[i][by] || [])[0]; v = v || 'None'; val.push(v); m.set(v, (m.get(v) || 0) + 1); }
       var l = Array.from(m).sort(function (a, b) { return b[1] - a[1]; }).map(function (x) { return x[0]; }), party = l.every(function (x) { return PARTY[x.toLowerCase()] !== undefined; }), at = new Map(l.map(function (x, k) { return [x, party ? PARTY[x.toLowerCase()] : Math.min(k, 7)]; }));
       dye = { of: Int32Array.from(val, function (v) { return at.get(v); }), key: l.slice(0, 8).map(function (x, k) { return [k === 7 && l.length > 8 ? 'Others' : cap1(x), at.get(x)]; }) }; }
-    mount(el.key, dye ? dye.key.map(function (k) { return h('span', null, [h('i', { style: { background: hue(k[1]) } }), k[0]]); }) : []); wake(0);
+    if (line) line.redo(); mount(el.key, dye ? dye.key.map(function (k) { return h('span', null, [h('i', { style: { background: hue(k[1]) } }), k[0]]); }) : []); wake(0);
   }
   function tint(i) { return dye ? dye.of[i] : hueOf[i]; }
   function coverage(c) { var m = new Map(), t = 0; for (var i = 0; i < R.n; i++) (R.parts[i][c] || []).forEach(function (v) { m.set(v, (m.get(v) || 0) + 1); }); m.forEach(function (x) { if (x > 1 && x < R.n) t += x; }); return Math.min(t, R.n * 3) * Math.min(1, m.size / 6); }
@@ -366,12 +379,29 @@ var ALIKE = (function () {
   function away() { var u = used(), l = C.fact; if (u.length !== 1 || u[0] !== 'facts' || !l) return null; return function (i) { var a = map.nodes[i].attrs; return !l.some(function (c) { return a[c] !== undefined; }); }; }
   function sieve() {
     var gone = away(), k = conds.length || gone ? Uint8Array.from({ length: R.n }, function (_, i) { return +(meets(i) && !(gone && gone(i))); }) : null; if (k && !conds.length && k.every(Boolean)) k = null;
-    var same = keep === k || keep && k && keep.every(function (v, i) { return v === k[i]; }); keep = k; return !same;
+    var same = keep === k || keep && k && keep.every(function (v, i) { return v === k[i]; }); keep = k; if (X) X.gone = gone ? Uint8Array.from({ length: R.n }, function (_, i) { return +gone(i); }) : null; return !same;
   }
+  /* Line up: the picked number columns, one layer for each year they are named by, or a single layer. */
+  function lined() {
+    if (!R.fact.length) return; if (!line) line = LineUp({ n: R.n, name: nm, tint: tint, hue: hue, on: function (i) { return meets(i); }, groups: sides2, word: one(), year: yearWord, ended: yearWord });
+    var cols, layers, what, title, pct;
+    if (axes) { what = chosen('what'); if (!what.length) what = axes.what; layers = axes.when.map(function (y) { var l = R.fact.filter(function (c) { return axes.of[c][1] === y && what.indexOf(axes.of[c][0]) >= 0; }); return { name: y, cols: l }; }); cols = R.fact.filter(function (c) { return what.indexOf(axes.of[c][0]) >= 0; }); }
+    else { if (R.fact.indexOf(lineCol) < 0) lineCol = (C.fact || R.fact)[0]; cols = [lineCol]; layers = [{ name: '', cols: cols }]; }
+    pct = cols.every(function (c) { return /\(%\)/.test(c); }); var lo = Infinity, hi = -Infinity, all = []; layers.forEach(function (y) { y.v = Float64Array.from({ length: R.n }, function (_, i) { var t = 0, k = 0; y.cols.forEach(function (c) { var v = map.nodes[i].attrs[c]; if (typeof v === 'number') { t += v; k++; } }); if (!k) return NaN; t /= k; all.push(t); return t; }); });
+    all.forEach(function (v) { lo = Math.min(lo, v); hi = Math.max(hi, v); }); pct = pct && lo >= 0 && hi <= 100; var c0 = cols[0], log = !pct && lo > 0 && hi / lo > 300 && !isDate(c0); if (pct) { lo = 0; hi = 100; } else if (log) { layers.forEach(function (y) { y.v = y.v.map(Math.log10); }); lo = Math.log10(lo); hi = Math.log10(hi); } if (!(hi > lo)) hi = lo + 1;
+    if (axes) { var w = what.map(bare).map(function (x) { return x.trim(); }), head = 0; if (w.length > 1) { while (w.every(function (x) { return x.charAt(head) && x.charAt(head) === w[0].charAt(head); })) head++; head = w[0].slice(0, head).lastIndexOf(' ') + 1; } title = cap1(w[0].slice(0, head) + join(w.map(function (x) { return x.slice(head); }))); if (title.length > 58) title = cap1(w[0].slice(0, head).trim()) || 'The average'; } else title = cap1(bare(c0));
+    line.data({ layers: layers, lo: lo, hi: hi, percent: pct, title: title, say: pct ? function (v) { return Math.round(v) + '%'; } : function (v) { return unit(c0, log ? Math.pow(10, v) : v); }, ticks: pct ? [0, 25, 50, 75, 100] : [lo, (lo + hi) / 2, hi] });
+    el.year.max = Math.max(1, layers.length - 1); el.year.hidden = el.yplay.hidden = el.yall.hidden = layers.length < 2; el.ycol.hidden = !!axes || R.fact.length < 2; if (!axes) { clear(el.ycol); R.fact.forEach(function (c) { el.ycol.append(opt(c, cap1(bare(c)))); }); el.ycol.value = lineCol; } yearWord();
+  }
+  function sides2() { if (!dye) return []; var m = new Map(), t = 0, i; for (i = 0; i < R.n; i++) if (meets(i)) { m.set(tint(i), (m.get(tint(i)) || 0) + 1); t++; } return dye.key.filter(function (k) { return k[0] !== 'Others' && m.get(k[1]) >= Math.max(3, t * .1); }).slice(0, 4).map(function (k) { return [k[0], k[1], PARTY[k[0].toLowerCase()] !== undefined ? k[0] + 's' : k[0]]; }); }
+  function yearWord() { if (!line) return; el.year.value = line.at(); el.yplay.textContent = line.playing() ? 'Stop' : 'Play'; el.yall.textContent = line.isAll() ? 'One year' : 'All years'; el.year.disabled = line.isAll(); free(); }
+  function dot0() { return dot >= 0 || !!pick; }
+  function lineWord() { var t = line.sentence(); if (t && el.h.textContent !== t) say(t); }
   function filter(same) {
     var t = performance.now(); sieve(); if (!same) rules();
-    pick = null; dot = -1; before = null; zoom = null; goal = []; sift(); relink(true); if (mode === 'grid') { say(F[0].t()); show(); } else { head(); side(); } filterMs = performance.now() - t;
+    pick = null; dot = -1; before = null; zoom = null; goal = []; sift(); relink(true); if (mode === 'grid') { say(F[0].t()); show(); } else { head(); side(); } if (line) line.redo(); filterMs = performance.now() - t;
   }
+  function relined() { if (mode === 'line') lined(); }
   function tune(fn) { fn(); pick = null; dot = -1; before = null; store(); panel(); relink(true); if (mode !== 'grid') { side(); head(); } }
 
   /* ---------------------------------------------------------------- the grid */
@@ -425,24 +455,26 @@ var ALIKE = (function () {
     axes = yearsOf(R.fact); recall(); hueOf = new Int32Array(R.n); cur.P = R.P.all; settle(R.first); widths.clear(); cam = { k: 1, x: 0, y: 0 }; el.fit.hidden = true; free(); view = null; place(function () { el.wait.hidden = true; el.body.hidden = false; laid = true; findings(); fillPanel(); panel(); go(mode, true); if (by() !== 'everything' && !(R.on.length === 1 && lvl(R.on[0]) && !C.feat && !C.fact)) { before = null; ask(); } });
   }
   function go(m, quiet) {
-    if (m !== mode) { cam = { k: 1, x: 0, y: 0 }; el.fit.hidden = true; } mode = m; spin = false; goal = null; fam = null; view3 = null; free(); if (m === 'deep') deepen(); turnWord(); if (!quiet) store(); zoom = null; pick = null; dot = -1; before = null; root.dataset.mode = m; Array.from(el.tabs.children).forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.m === m)); }); var net = m !== 'grid';
-    el.nbox.hidden = el.foot.hidden = !net; el.left.hidden = el.nav.hidden = net; el.panel.open = net; if (raf) cancelAnimationFrame(raf); raf = 0; if (net) { head(); side(); wake(X.seen[m] === X.ver || m === 'net' && !X.seen.net ? 0 : 1); } else find(0, true);
+    morph = X && X.sx && (m === 'net' && mode === 'deep' || m === 'deep' && mode === 'net') ? { x: X.sx.slice(), y: X.sy.slice(), u: 0 } : null;
+    if (m !== mode) { cam = { k: 1, x: 0, y: 0 }; el.fit.hidden = true; } if (m === 'line' && !R.fact.length) m = 'net'; mode = m; spin = false; goal = null; fam = null; view3 = null; free(); if (m === 'deep') deepen(); turnWord(); if (!quiet) store(); zoom = null; pick = null; dot = -1; before = null; root.dataset.mode = m; Array.from(el.tabs.children).forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.m === m)); }); var net = m !== 'grid';
+    if (plates && !morph) plates.clear(); if (m === 'line') lined(); el.ybar.hidden = m !== 'line'; el.count.hidden = m === 'line'; Array.from(el.tabs.children).forEach(function (b) { if (b.dataset.m === 'line') b.hidden = !R.fact.length; }); el.nbox.hidden = el.foot.hidden = !net; el.left.hidden = el.nav.hidden = net; el.panel.open = net; if (raf) cancelAnimationFrame(raf); raf = 0; if (net) { head(); side(); wake(X.seen[m] === X.ver || m === 'net' && !X.seen.net ? 0 : 1); } else find(0, true);
   }
   function aim(e) {
-    var r = el.net.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, b = 324, k = -1, i, l = null; for (i = 0; i < R.n; i++) { var d = Math.pow(X.sx[i] - x, 2) + Math.pow(X.sy[i] - y, 2); if (d < b) { b = d; k = i; } } if (k >= 0) return [k];
+    var r = el.net.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, b = 324, k = -1, i, l = null; if (mode === 'line') { k = line.hit(x, y); return k < 0 ? null : [k]; } for (i = 0; i < R.n; i++) { if (keep && !keep[i]) continue; var d = Math.pow(X.sx[i] - x, 2) + Math.pow(X.sy[i] - y, 2); if (d < b) { b = d; k = i; } } if (k >= 0) return [k];
     b = 8; L.forEach(function (q) { var ax = X.sx[q[0]], ay = X.sy[q[0]], dx = X.sx[q[1]] - ax, dy = X.sy[q[1]] - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))), d = Math.hypot(ax + t * dx - x, ay + t * dy - y); if (d < b) { b = d; l = [q[0], q[1]]; } }); return l;
   }
   function turnWord() { el.spin.hidden = mode !== 'deep'; el.spin.textContent = spin ? 'Stop' : 'Turn'; }
   function zoomBy(z, mx, my) { goal = null; var s = sizeOf(), k = Math.max(1, Math.min(8, cam.k * z)), q = k / cam.k, cx = s.w / 2, cy = s.h / 2; cam = k === 1 ? { k: 1, x: 0, y: 0 } : { k: k, x: (cam.x - (mx - cx)) * q + (mx - cx), y: (cam.y - (my - cy)) * q + (my - cy) }; el.fit.hidden = k === 1; free(); wake(0); }
   function step(z) { var s = sizeOf(); zoomBy(z, s.w / 2, s.h / 2); }
-  function free() { el.net.style.touchAction = mode === 'deep' || cam.k > 1 ? 'none' : 'pan-y'; }   /* in 3D one finger turns the picture; zoomed in: one finger moves the picture; otherwise it scrolls the page */
+  function turns() { return mode === 'deep' || mode === 'line' && line && line.isAll(); }
+  function free() { el.net.style.touchAction = turns() || cam.k > 1 ? 'none' : 'pan-y'; }   /* in 3D one finger turns the picture; zoomed in: one finger moves the picture; otherwise it scrolls the page */
   function build() {
     root = $('tab-alike'); var mk = function (k, tag, attrs, kids) { return (el[k] = h(tag, attrs, kids)); };
     root.append(mk('wait', 'div', { class: 'alk-wait' }), mk('body', 'div', { class: 'alk', hidden: true }, [
       h('div', { class: 'alk-top' }, [mk('h', 'h2', { 'aria-live': 'polite' }), mk('nav', 'div', { class: 'alk-nav' }, [h('button', { 'aria-label': 'Previous finding', onclick: function () { find((f + F.length - 1) % F.length); } }, '\u2039'), mk('pos', 'span'), h('button', { class: 'primary', onclick: function () { find((f + 1) % F.length); } }, 'Next finding \u203a')]),
-        mk('tabs', 'div', { class: 'alk-tabs', role: 'group', 'aria-label': 'View' }, [['net', 'Network'], ['deep', '3D'], ['grid', 'Grid']].map(function (q) { return h('button', { 'data-m': q[0], onclick: function () { if (mode !== q[0]) go(q[0]); } }, q[1]); }))]),
+        mk('tabs', 'div', { class: 'alk-tabs', role: 'group', 'aria-label': 'View' }, [['line', 'Line up'], ['net', 'Network'], ['deep', '3D'], ['grid', 'Grid']].map(function (q) { return h('button', { 'data-m': q[0], onclick: function () { if (mode !== q[0]) go(q[0]); } }, q[1]); }))]),
       mk('why', 'div', { class: 'alk-why', hidden: true }),
-      mk('nbox', 'div', { class: 'alk-net' }, [mk('net', 'canvas', { role: 'img', 'data-net': true }), h('div', { class: 'alk-zoom' }, [mk('spin', 'button', { hidden: true, onclick: function () { spin = !spin; turnWord(); wake(0); } }, 'Turn'), mk('fit', 'button', { hidden: true, onclick: function () { goal = []; wake(0); } }, 'Fit'), h('button', { 'aria-label': 'Zoom in', onclick: function () { step(1.6); } }, '+'), h('button', { 'aria-label': 'Zoom out', onclick: function () { step(1 / 1.6); } }, '\u2212')])]),
+      mk('nbox', 'div', { class: 'alk-net' }, [mk('net', 'canvas', { role: 'img', 'data-net': true }), h('div', { class: 'alk-zoom' }, [mk('spin', 'button', { hidden: true, onclick: function () { spin = !spin; turnWord(); wake(0); } }, 'Turn'), mk('fit', 'button', { hidden: true, onclick: function () { goal = []; wake(0); } }, 'Fit'), h('button', { 'aria-label': 'Zoom in', onclick: function () { step(1.6); } }, '+'), h('button', { 'aria-label': 'Zoom out', onclick: function () { step(1 / 1.6); } }, '\u2212')]), mk('ybar', 'div', { class: 'alk-years', hidden: true }, [mk('yplay', 'button', { class: 'primary', onclick: function () { line.play(!line.playing()); yearWord(); wake(0); } }, 'Play'), mk('year', 'input', { type: 'range', min: 0, max: 1, step: .01, 'aria-label': 'Year', oninput: function () { line.go(+el.year.value, true); el.yplay.textContent = 'Play'; wake(0); }, onchange: function () { line.go(+el.year.value); wake(0); } }), mk('ycol', 'select', { 'aria-label': 'Lined up by', onchange: function () { lineCol = el.ycol.value; lined(); wake(0); } }), mk('yall', 'button', { onclick: function () { line.every(!line.isAll()); yearWord(); side(); wake(0); } }, 'All years')])]),
       mk('left', 'div', { class: 'alk-left' }, [mk('lens', 'div', { class: 'alk-lens' }), mk('box', 'div', { class: 'alk-box' }, [mk('cv', 'canvas', { role: 'img', 'data-grid': true })]), mk('hint', 'div', { class: 'muted' })]),
       h('aside', { class: 'alk-side' }, [mk('spot', 'div', { class: 'card', hidden: true }), mk('card', 'div', { class: 'card alk-card', hidden: true }), mk('panel', 'details', { class: 'alk-panel' }, [h('summary', null, 'What counts as alike'), mk('quick', 'div', { class: 'chips' }), mk('rows', 'div'),
         h('label', { class: 'rng' }, [h('span', null, ['How alike to be joined', mk('minv', 'output')]), mk('min', 'input', { type: 'range', min: 0, max: 4, step: 1, oninput: function (e) { var v = CUT[+e.target.value]; tune(function () { C.min = v; }); } })]),
@@ -458,7 +490,7 @@ var ALIKE = (function () {
       var o = pts.get(e.pointerId); if (!o) { if (e.pointerType !== 'touch') nb.style.cursor = aim(e) ? 'pointer' : cam.k > 1 ? 'grab' : 'default'; return; }
       var dx = e.clientX - o[0], dy = e.clientY - o[1]; pts.set(e.pointerId, [e.clientX, e.clientY]); moved += Math.abs(dx) + Math.abs(dy);
       if (pts.size === 2) { var a = Array.from(pts.values()), d = Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]), r = nb.getBoundingClientRect(); if (was) zoomBy(d / was, (a[0][0] + a[1][0]) / 2 - r.left, (a[0][1] + a[1][1]) / 2 - r.top); was = d; }
-      if (mode === 'deep' && pts.size === 1 && !e.shiftKey) { if (moved > 4) { if (spin) { spin = false; turnWord(); } yaw -= dx * .008; tilt = Math.max(-1.45, Math.min(1.45, tilt - dy * .006)); wake(0); } return; }
+      if (turns() && pts.size === 1 && !e.shiftKey) { if (moved > 4) { if (mode === 'line') { line.turn(-dx * .006, dy * .006); wake(0); return; } if (spin) { spin = false; turnWord(); } yaw -= dx * .008; tilt = Math.max(-1.45, Math.min(1.45, tilt - dy * .006)); wake(0); } return; }
       if (cam.k > 1 && moved > 4) { goal = null; cam.x += dx / pts.size; cam.y += dy / pts.size; wake(0); }
     };
     nb.onpointerup = nb.onpointercancel = function (e) { pts.delete(e.pointerId); was = null; };
@@ -468,10 +500,10 @@ var ALIKE = (function () {
   }
   function redraw() { if (!laid || !R || S.tab !== 'alike' || !X) return; if (mode === 'grid') show(); else { view = view3 = null; colors(); colorBy(C.dye); fams(); wake(0); } }
   var seen = -1, api = {
-    linesMs: 0, unpack: un, open: function () { clearTimeout(restT); if (!root) build(); if (seen !== S.gver) { seen = S.gver; begin(); } else if (R) { if (!W) { seen = S.gver; begin(); } else if (laid) redraw(); } },
+    linesMs: 0, unpack: un, years: function (l) { if (axes) set(function () { pickAxes(chosen('what'), l.map(String)); }); }, open: function () { clearTimeout(restT); if (!root) build(); if (seen !== S.gver) { seen = S.gver; begin(); } else if (R) { if (!W) { seen = S.gver; begin(); } else if (laid) redraw(); } },
     changed: function () { if (S.tab === 'alike' && root) { clearTimeout(askAt); askAt = setTimeout(api.open, 120); } },
-    left: function () { stopPlay(); spin = false; if (el.spin) turnWord(); clearTimeout(restT); restT = setTimeout(function () { if (S.tab !== 'alike') { stopWorker(); if (R && laid) { R = null; X = null; cur = {}; seen = -1; names.clear(); } } }, 60000); },   /* a minute away: the worker and its tables go, and coming back compares again */
-    state: function () { return { ready: laid && !!R && !!X, n: R && R.n, on: R && R.on, ms: R && R.ms, laps: R && R.laps, turn: turn, done: doneTurn, linesMs: api.linesMs, lines: L.length, moving: !!raf, rounds: rounds, head: el.h && el.h.textContent, mode: mode, shown: X && X.ids.length + X.lone.length, zoom: cam.k, angle: yaw, focus: !!fam, filterMs: filterMs, order: cur.order, list: cur.list, choice: C }; },
+    left: function () { stopPlay(); spin = false; if (el.spin) turnWord(); clearTimeout(restT); restT = setTimeout(function () { if (S.tab !== 'alike') { stopWorker(); if (R && laid) { R = null; X = null; cur = {}; seen = -1; plates = null; line = null; } } }, 60000); },   /* a minute away: the worker and its tables go, and coming back compares again */
+    state: function () { return { ready: laid && !!R && !!X, n: R && R.n, on: R && R.on, ms: R && R.ms, laps: R && R.laps, turn: turn, done: doneTurn, linesMs: api.linesMs, lines: L.length, moving: !!raf, rounds: rounds, head: el.h && el.h.textContent, mode: mode, shown: X && X.ids.length + X.lone.length, zoom: cam.k, angle: mode === 'line' && line ? line.spun() : yaw, at: line && line.at(), every: !!line && line.isAll(), facts: line && line.facts(), names: (mode === 'line' && line ? line.names : plates || NamePlates()).tally, labels: (mode === 'line' && line ? line.names : plates || NamePlates()).shown().map(function (i) { return nm(i); }), focus: !!fam, filterMs: filterMs, order: cur.order, list: cur.list, choice: C }; },
     dot: function (label) { dot = map.nodes.findIndex(function (x) { return x.label === label; }); pick = null; spot(); }, pair: function (a, b) { var ix = function (s) { return map.nodes.findIndex(function (x) { return x.label === s; }); }; dot = -1; if (mode === 'grid') { pick = [ix(a), ix(b)]; say(a + ' and ' + b); show(); } else pairUp([ix(a), ix(b)]); }, clearRounds: function () { rounds = []; }
   };
   return api;
@@ -485,13 +517,13 @@ function AlikeLines(P, n, per, min, keep) {
 function voteExample(id, title, blurb, at, min) {
   return { id: id, title: title, blurb: blurb, load: function () { return ALIKE.unpack('nfm-votes-src').then(function (b) { var g = JSON.parse(new TextDecoder().decode(b))[at]; g.nodes.forEach(function (x) { x.valence = ''; x.ghost = false; }); g.edges.forEach(function (e) { e.kind = ''; e.attrs = {}; });
       return { graph: g, report: { format: 'built in', nodes: g.nodes.length, edges: g.edges.length, ghosts: 0, counts: {}, notes: [at === 4 ? 'Links join each senator to the two who sided with the Democrats about as often in the same years.' : 'Links join each member to the three who voted the same way most often.'] } }; }); },
-    after: function () { S.V.alike = { mode: 'net', w: { concepts: 0, language: 0, nouns: 0, features: 0, facts: 2 }, feat: null, fact: null, min: min || .95, per: 3, dye: '*' }; saveView(); showTab('alike'); } };
+    after: function () { S.V.alike = { mode: at === 4 ? 'line' : 'net', w: { concepts: 0, language: 0, nouns: 0, features: 0, facts: 2 }, feat: null, fact: null, min: min || .95, per: 3, dye: '*' }; saveView(); showTab('alike'); } };
 }
 var VOTES = [
   voteExample('senate', 'How senators voted, 2019 to 2026 (69 senators)', 'Each number is the share of votes of that type in that year on which the senator voted yes: nominees, ending debate, amendments, passage and other motions, from Voteview.com. Members who served the whole time are shown. In the Alike tab, pick a year or a type of vote, or press Play the years.', 0),
   voteExample('house', 'How House members voted, 2019 to 2026 (230 members)', 'Each number is the share of votes of that type in that year on which the member voted yes: passage, fast-track bills, amendments, sending a bill back and rules for debate, from Voteview.com. Members who served the whole time are shown. In the Alike tab, pick a year or a type of vote, or press Play the years.', 1),
   voteExample('senate15', 'How senators voted, 2015 to 2018 (90 senators)', 'Each number is the share of votes of that type in that year on which the senator voted yes: nominees, ending debate, amendments, passage and other motions, from the Senate\'s own records. Members who served the whole time are shown. In the Alike tab, pick a year or a type of vote, or press Play the years.', 2),
   voteExample('house15', 'How House members voted, 2015 to 2018 (363 members)', 'Each number is the share of votes of that type in that year on which the member voted yes: passage, fast-track bills, amendments, sending a bill back and rules for debate, from the House Clerk\'s own records. Members who served the whole time are shown. In the Alike tab, pick a year or a type of vote, or press Play the years.', 3),
-  voteExample('senate60', 'Sixty years of the Senate, 1965 to 2026 (470 senators)', 'Every senator from one Congress in every three, named by its first year. Each number covers two years: of the votes where most Democrats and most Republicans took opposite sides, the share on which the senator took the Democrats\' side, from Voteview.com. In the Alike tab, pick a year, or press Play the years to watch the parties pull apart.', 4, .8)];
+  voteExample('senate60', 'Sixty years of the Senate, 1965 to 2026 (470 senators)', 'Every senator from one Congress in every three, named by its first year. Each number covers two years: of the votes where most Democrats and most Republicans took opposite sides, the share on which the senator took the Democrats\' side, from Voteview.com. In the Alike tab, press Play to watch the parties pull apart, or All years to see all of it in one picture.', 4, .8)];
 TAB_HOOKS.alike = function () { ALIKE.open(); };
 HOOKS.graph.push(function () { ALIKE.changed(); });

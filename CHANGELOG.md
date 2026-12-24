@@ -8,6 +8,10 @@ Tested one browser at a time in Firefox 158.0, ungoogled-chromium 156.0.8078.79 
 
 ## December 24
 
+- New in the Alike tab (2026.12.24.1047): Line up places every item along a line by a number, so the shape of the whole group shows at once. When the numbers come year by year, press Play and the dots slide from year to year, or press All years to see every year in one picture you can turn in 3D. Tap a dot to follow it.
+- Names on the Alike pictures are calm now (2026.12.24.1047): they write themselves in letter by letter, stay beside their dot and fold away the same way. In our test of eleven years playing on a phone-size screen, names popped in or out about 60 times a second before, and none did after.
+- Alike tab (2026.12.24.1047): dots and lines glide and fade instead of jumping, and items that a condition leaves out stay as faint dots, so the picture is never empty.
+- Our online tour of sixty years of Senate votes now tells one story: how the middle of the Senate emptied out.
 - Fixed (2026.12.24.1015): a very big map (over about 1.8 MB, such as 40,000 links) could come back empty if you closed or reloaded the page right after a change. The last saved copy now stays until the new one is stored, so at worst you lose that last change.
 - Fixed (2026.12.24.1001): on maps with 20,000 or more links, a very large link amount (above about 16.7 million) could read slightly wrong after the map had been left alone for a few seconds, such as 123,456,792 instead of 123,456,789. Only when other links used decimals. Saved maps and exports were always right.
 - Alike tab in 3D (2026.12.24.0940): turn the network with a finger or the Turn button. New zoom buttons, and tapping a family zooms to it, flat or in 3D.
