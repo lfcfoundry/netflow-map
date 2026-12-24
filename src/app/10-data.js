@@ -32,19 +32,21 @@ function readFile(file, path) {
   });
 }
 function hiddenPath(p) { return /(^|\/)(\.[^/]+|node_modules)(\/|$)/.test(p); }
+function tooMany() { var n = 'Only the first ' + MAX_FILES.toLocaleString('en-US') + ' files were read.'; if (archiveNotes.indexOf(n) < 0) archiveNotes.push(n); }
+/** One dropped file or folder. acc.count takes a place before the file is looked up, since many entries are walked at the same time; a big folder is walked a batch at a time, so the walk ends soon after the limit. */
 function walkEntry(entry, path, acc) {
   return new Promise(function (resolve) {
-    if (acc.count >= MAX_FILES) return resolve();
+    if (hiddenPath(path + entry.name + (entry.isDirectory ? '/' : ''))) return resolve();
     if (entry.isFile) {
-      if (hiddenPath(path + entry.name)) return resolve();
-      entry.file(function (f) { acc.count++; readFile(f, path + entry.name).then(function (r) { if (r) acc.files.push.apply(acc.files, [].concat(r)); resolve(); }); }, function () { resolve(); });
+      if (acc.count >= MAX_FILES) { acc.full = true; tooMany(); return resolve(); }
+      acc.count++;
+      entry.file(function (f) { readFile(f, path + entry.name).then(function (r) { if (r) acc.files.push.apply(acc.files, [].concat(r)); resolve(); }); }, function () { skippedCount++; resolve(); });
     } else if (entry.isDirectory) {
-      if (hiddenPath(path + entry.name + '/')) return resolve();
-      var reader = entry.createReader(), all = [];
+      var reader = entry.createReader();
       var more = function () {
         reader.readEntries(function (batch) {
-          if (!batch.length) { Promise.all(all.map(function (e) { return walkEntry(e, path + entry.name + '/', acc); })).then(resolve); return; }
-          all = all.concat(Array.prototype.slice.call(batch)); more();
+          if (!batch.length) return resolve();
+          Promise.all(Array.prototype.map.call(batch, function (e) { return walkEntry(e, path + entry.name + '/', acc); })).then(function () { if (acc.full) resolve(); else more(); });
         }, function () { resolve(); });
       };
       more();
@@ -58,11 +60,12 @@ function filesFromDrop(dt) {
     for (var i = 0; i < items.length; i++) { var en = items[i].webkitGetAsEntry(); if (en) entries.push(en); }
     return Promise.all(entries.map(function (e) { return walkEntry(e, '', acc); })).then(function () { return acc.files; });
   }
-  return Promise.all(Array.prototype.slice.call(dt.files).map(function (f) { return readFile(f, f.name); })).then(flatten);
+  return filesFromInput(dt.files);
 }
 function flatten(list) { var out = []; list.forEach(function (r) { if (r) out.push.apply(out, [].concat(r)); }); return out; }
 function filesFromInput(list) {
-  var arr = Array.prototype.slice.call(list).filter(function (f) { return !hiddenPath(f.webkitRelativePath || f.name); }).slice(0, MAX_FILES);
+  var arr = Array.prototype.slice.call(list).filter(function (f) { return !hiddenPath(f.webkitRelativePath || f.name); });
+  if (arr.length > MAX_FILES) { arr.length = MAX_FILES; tooMany(); }
   return Promise.all(arr.map(function (f) { return readFile(f, f.webkitRelativePath || f.name); })).then(flatten);
 }
 function importMode() { return document.querySelector('input[name=mode]:checked').value; }
@@ -146,7 +149,7 @@ function bindIntake() {
     var t = e.clipboardData && e.clipboardData.getData('text'); if (t && t.trim()) { e.preventDefault(); ingest([{ name: 'Pasted data', text: t }], null, true); }
   });
   var exSel = $('examples');
-  var EXAMPLES = NFMExamples.LIST.concat(VOTES); EXAMPLES.forEach(function (x) { exSel.appendChild(opt(x.id, x.title)); });
+  var EXAMPLES = NFMExamples.LIST.concat(VOTES, COUNTRIES); EXAMPLES.forEach(function (x) { exSel.appendChild(opt(x.id, x.title)); });
   $('b-example').addEventListener('click', function () {
     var x = EXAMPLES.filter(function (e) { return e.id === exSel.value; })[0];
     busy('Loading the example…');
