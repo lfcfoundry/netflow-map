@@ -37,14 +37,16 @@ function walkEntry(entry, path, acc) {
     if (acc.count >= MAX_FILES) return resolve();
     if (entry.isFile) {
       if (hiddenPath(path + entry.name)) return resolve();
-      entry.file(function (f) { acc.count++; readFile(f, path + entry.name).then(function (r) { if (r) acc.files.push.apply(acc.files, [].concat(r)); resolve(); }); }, function () { resolve(); });
+      acc.count++;   /* reserve the slot before the asynchronous file lookup, so parallel entries cannot pass the limit together */
+      entry.file(function (f) { readFile(f, path + entry.name).then(function (r) { if (r) acc.files.push.apply(acc.files, [].concat(r)); resolve(); }); }, function () { resolve(); });
     } else if (entry.isDirectory) {
       if (hiddenPath(path + entry.name + '/')) return resolve();
-      var reader = entry.createReader(), all = [];
+      var reader = entry.createReader();
       var more = function () {
+        if (acc.count >= MAX_FILES) { resolve(); return; }
         reader.readEntries(function (batch) {
-          if (!batch.length) { Promise.all(all.map(function (e) { return walkEntry(e, path + entry.name + '/', acc); })).then(resolve); return; }
-          all = all.concat(Array.prototype.slice.call(batch)); more();
+          if (!batch.length) { resolve(); return; }
+          Promise.all(Array.prototype.map.call(batch, function (e) { return walkEntry(e, path + entry.name + '/', acc); })).then(more, resolve);
         }, function () { resolve(); });
       };
       more();
@@ -58,7 +60,7 @@ function filesFromDrop(dt) {
     for (var i = 0; i < items.length; i++) { var en = items[i].webkitGetAsEntry(); if (en) entries.push(en); }
     return Promise.all(entries.map(function (e) { return walkEntry(e, '', acc); })).then(function () { return acc.files; });
   }
-  return Promise.all(Array.prototype.slice.call(dt.files).map(function (f) { return readFile(f, f.name); })).then(flatten);
+  return Promise.all(Array.prototype.slice.call(dt.files, 0, MAX_FILES).map(function (f) { return readFile(f, f.name); })).then(flatten);
 }
 function flatten(list) { var out = []; list.forEach(function (r) { if (r) out.push.apply(out, [].concat(r)); }); return out; }
 function filesFromInput(list) {

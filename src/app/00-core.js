@@ -78,7 +78,7 @@ function download(name, data, type) {
   var blob = data instanceof Blob ? data : new Blob([data], { type: type || 'text/plain' }), url = URL.createObjectURL(blob), a = document.createElement('a');
   a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
 }
-var csvCell = function (v) { v = v === undefined || v === null ? '' : String(v); if (/^[=+\-@\t\r]/.test(v) && isNaN(Number(v))) v = "'" + v; return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+var csvCell = function (v) { v = v === undefined || v === null ? '' : String(v); var first = v.replace(/^[\s\uFEFF]+/, ''); if (/^[=+\-@]/.test(first) && isNaN(Number(v))) v = "'" + v; return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
 var fname = function (ext) { return (S.graph.name || 'map').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').slice(0, 60) + ext; };
 
 /* ---------------------------------------------------------------- the engine runs on the page too (for small jobs and as a fallback) */
