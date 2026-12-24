@@ -216,6 +216,7 @@ body.touch .chip button.x{min-height:28px;min-width:28px}body.touch #key button{
 #findbtn{display:none}@media (max-width:899px){#findbtn{display:inline-block}}   /* the Find button is for phones and tablets; a keyboard has / and Ctrl+F */
 
 /* ---- the Alike tab (src/app/39-alike.js) ---- */
+.alk-years{display:flex;gap:10px;align-items:center;padding:8px 10px 4px}.alk-years[hidden]{display:none}.alk-years input{flex:1;min-width:0}.alk-years button{min-height:40px;white-space:nowrap}.alk-years select{flex:1;min-width:0;min-height:40px}
 .alk-wait{display:grid;place-content:center;justify-items:center;gap:12px;min-height:60%;color:var(--muted);text-align:center}
 .alk{max-width:1440px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) 330px;grid-template-rows:auto auto auto 1fr;gap:6px 24px}
 .alk-top{grid-column:1/-1;display:flex;gap:14px;align-items:center}.alk-top h2{flex:1;font-size:25px;line-height:1.2;text-wrap:balance}.alk-nav{display:flex;gap:6px;align-items:center;white-space:nowrap}.alk-nav span{color:var(--muted);font-size:14px;min-width:46px;text-align:center}
