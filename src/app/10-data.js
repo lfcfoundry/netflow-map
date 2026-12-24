@@ -149,7 +149,7 @@ function bindIntake() {
     var t = e.clipboardData && e.clipboardData.getData('text'); if (t && t.trim()) { e.preventDefault(); ingest([{ name: 'Pasted data', text: t }], null, true); }
   });
   var exSel = $('examples');
-  var EXAMPLES = NFMExamples.LIST.concat(VOTES, COUNTRIES); EXAMPLES.forEach(function (x) { exSel.appendChild(opt(x.id, x.title)); });
+  var EXAMPLES = NFMExamples.LIST.concat(VOTES, COUNTRIES, BIKES); EXAMPLES.forEach(function (x) { exSel.appendChild(opt(x.id, x.title)); });
   $('b-example').addEventListener('click', function () {
     var x = EXAMPLES.filter(function (e) { return e.id === exSel.value; })[0];
     busy('Loading the example…');
