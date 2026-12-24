@@ -241,6 +241,12 @@ var NFMImport = (function () {
   /* Where a character first appears, found by reading characters. A plain text.indexOf('\r') on a table that has no carriage return at all made
      Chromium's repeated 60,000-link CSV imports jump from 0.2 s to 3 s or more after 5 to 8 imports in one page (its compiled code for this function went slow); reading the characters does not. */
   function indexOfCode(t, c) { for (var i = 0, n = t.length; i < n; i++) if (t.charCodeAt(i) === c) return i; return -1; }
+  /* Our CSV export (and many others) puts an apostrophe before a cell that a spreadsheet could run as a formula, such as =SUM(A1). Reading takes that one apostrophe off again;
+     csvCell in src/app/00-core.js adds one more to a cell that really starts that way, so both come back as they were. */
+  function unguard(rows) {
+    for (var i = 0; i < rows.length; i++) for (var r = rows[i], j = 0; j < r.length; j++) if (r[j].charCodeAt(0) === 39 && /^'+[=+\-@\t\r]/.test(r[j])) r[j] = r[j].slice(1);
+    return rows;
+  }
   function parseDelimited(text, d) {
     text = stripBom(text);
     var rows = [], n = text.length, pos = 0, dc = d.charCodeAt(0), single = d.length === 1, nextQuote = text.indexOf('"'), nextNL = text.indexOf('\n'), nextCR = indexOfCode(text, 13), unclosed = false;
@@ -279,6 +285,7 @@ var NFMImport = (function () {
       if (!ended && (cur !== '' || row.length)) { row.push(cur); rows.push(row); }
       pos = i;
     }
+    if (text.indexOf("'") >= 0) unguard(rows);
     if (unclosed) Object.defineProperty(rows, 'unclosed', { value: true });   // not listed like an array item; importTable says so in its notes
     return rows;
   }
