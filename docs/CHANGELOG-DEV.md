@@ -4,6 +4,17 @@ Copyright (c) 2026 LFC Foundry. MIT License.
 
 What changed in each build, newest first, for developers, in three depths: Quick (what changed and whether saved files, saved layouts or settings are affected), Details (where it lives, numbers with the browser named) and Deep (design reasons, tests, what was tried). People who use the app read CHANGELOG.md. Builds are stamped `year.month.day.HHMM` (US Eastern). Builds before 2026.10.26 are backfilled from the build log; their Details give the browsers each build was tested in, and docs/BENCHMARKS.md holds the measurements.
 
+## 2026.12.24.0132 · A headline for the whole picture
+
+### Quick
+The Alike tab's headline names the biggest pattern on screen. Saved maps, layouts and settings are not affected.
+
+### Details
+`pattern()` in `src/app/39-alike.js` reads the drawn lines and the chosen colors, in this order: lines between the two largest colors (none, or at most 3 and under a quarter of what chance would give), else the share of lines within one color (70% or more and 1.5 times chance), plus the one small set of 2 or 3 items joined only to each other; with no such pattern, 2 to 5 separate clusters. Otherwise the old sentence about whose closest match changed. Fact columns are called votes when the map's name speaks of votes. `test/browser.test.js`: when a browser has no H.264 or VP9 encoder the video checks print NOT TESTED and name the missing WebKitGTK package, and the GIF made instead is still checked.
+
+### Deep
+The headline used to name the one pair whose match changed the most, which missed what a reader sees first. The sentence claims only what the lines on screen show, not that two groups moved closer or further apart over time.
+
 ## 2026.12.24.0124 · Votes in Congress, years and types, Color by
 
 ### Quick
