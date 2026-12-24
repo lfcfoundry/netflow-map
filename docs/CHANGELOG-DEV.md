@@ -4,6 +4,14 @@ Copyright (c) 2026 LFC Foundry. MIT License.
 
 What changed in each build, newest first, for developers, in three depths: Quick (what changed and whether saved files, saved layouts or settings are affected), Details (where it lives, numbers with the browser named) and Deep (design reasons, tests, what was tried). People who use the app read CHANGELOG.md. Builds are stamped `year.month.day.HHMM` (US Eastern). Builds before 2026.10.26 are backfilled from the build log; their Details give the browsers each build was tested in, and docs/BENCHMARKS.md holds the measurements.
 
+## 2026.12.24.0025 · memory-compression 2.16.3
+
+### Quick
+`vendor/memory-compression.js` is an exact copy of JS-modules memory-compression 2.16.3 (commit 9bfe1184), was 2.16.0. Saved files are unaffected. The auto-release job pins `actions/checkout` to v4.2.2 by commit.
+
+### Details
+Fault: the decoder cache key left out the constant part of a text pattern, so a later column with the same pattern got the first column's text back. Packed bytes were right. Netflow uses this library to park a quiet layout's link list. Checked in Firefox 158.0, ungoogled Chromium 156.0.8078.79 and WebKitGTK 2.54.5 at module level with link records shaped like the app's, not through the app's own clicks.
+
 ## 2026.12.23.1642 · Table Sankeys draw the amounts
 
 ### Quick
