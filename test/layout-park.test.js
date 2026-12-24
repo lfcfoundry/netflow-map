@@ -64,3 +64,15 @@ function same(a, b) { assert.deepStrictEqual(b, a); }
   same(copy, L.edges);
   console.log('layout park: hand park during the idle pack checks passed');
 })();
+(async function () {   /* a few large whole numbers among short decimals, off the sampled rows: every amount must read back exactly, by hand park and by the idle pack */
+  const mk = (small) => { const out = []; for (let i = 0; i < 24000; i++) out.push({ from: 'n' + (i % 977), to: 'n' + (i % 1013), widthV: i % 1009 === 1 ? [16777217, 123456789, -2147483647][i % 3] : small[i % small.length] }); return out; };
+  for (const small of [[12.5, 100, 7.25, 3], [1, 2, 3]]) for (const idle of [false, true]) {
+    const L = { edges: mk(small) }, copy = structuredClone(L.edges);
+    Park.attach(L, { delay: 1, min: 1 });
+    if (idle) await new Promise((r) => setTimeout(r, 1300)); else L.parkNow();
+    if (small.length === 3) assert.strictEqual(L.parked(), true, 'large whole numbers among whole numbers still pack');
+    for (let i = 1; i < 24000; i += 1009) assert.strictEqual(L.edgeAt(i).widthV, copy[i].widthV, 'amount ' + i);
+    same(copy, L.edges);
+  }
+  console.log('layout park: large amounts stay exact');
+})();

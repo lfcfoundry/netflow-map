@@ -4,6 +4,17 @@ Copyright (c) 2026 LFC Foundry. MIT License.
 
 What changed in each build, newest first, for developers, in three depths: Quick (what changed and whether saved files, saved layouts or settings are affected), Details (where it lives, numbers with the browser named) and Deep (design reasons, tests, what was tried). People who use the app read CHANGELOG.md. Builds are stamped `year.month.day.HHMM` (US Eastern). Builds before 2026.10.26 are backfilled from the build log; their Details give the browsers each build was tested in, and docs/BENCHMARKS.md holds the measurements.
 
+## 2026.12.24.1001 · Large link amounts stay exact in a parked layout
+
+### Quick
+No change to saved files, layouts or settings.
+
+### Details
+`src/layout-park.js`: `packPiece()` reads back and compares every link that holds a whole number past 16,777,216 before the originals are let go. If one differs, the list stays unpacked, as before for any other difference. In a 24,000-link map with 23 such widths among 12.5, 100, 7.25 and 3, all 23 came back changed in Chromium 156 and Firefox 158 before, none after. The graph's own links and a `.lfc` file round trip matched in both.
+
+### Deep
+memory-compression 4.2.4 keeps a column of short decimals as 32-bit floats and lets whole numbers up to 2,147,483,647 through that test. `finish()` compared about 400 sampled links, so a handful of large ones slipped past it. Maps where many links hold such numbers were already refused. The module's own fix ships separately; this check stays as a second guard.
+
 ## 2026.12.24.0940 · Alike in 3D, zooms, conditions, sixty years of the Senate
 
 ### Quick
