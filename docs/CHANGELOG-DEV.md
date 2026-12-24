@@ -4,6 +4,17 @@ Copyright (c) 2026 LFC Foundry. MIT License.
 
 What changed in each build, newest first, for developers, in three depths: Quick (what changed and whether saved files, saved layouts or settings are affected), Details (where it lives, numbers with the browser named) and Deep (design reasons, tests, what was tried). People who use the app read CHANGELOG.md. Builds are stamped `year.month.day.HHMM` (US Eastern). Builds before 2026.10.26 are backfilled from the build log; their Details give the browsers each build was tested in, and docs/BENCHMARKS.md holds the measurements.
 
+## 2026.12.24.1015 · The last good copy of a big map stays until the new one is stored
+
+### Quick
+No format change. A big map saved by an older build opens as before.
+
+### Details
+`src/app/00-core.js`: `saveBig()` no longer deletes `nfm-graph` before packing, and `SAFE.setPacked()` removes the plain-text copy only after the packed one is in IndexedDB. If storing it is refused, the marker goes back to the copy before.
+
+### Deep
+The old order was chosen so that an older map never came back as if it were current. Losing the whole map is worse than being one change behind, and the "too big" notice still says when a save failed.
+
 ## 2026.12.24.1001 · Large link amounts stay exact in a parked layout
 
 ### Quick

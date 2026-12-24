@@ -219,9 +219,10 @@ var SAFE = (function () {
     setPacked: function (k, u8) {
       if (TWIN) return Promise.resolve(true);
       if (!BIG[k] || !idbOK) return Promise.resolve(false);
-      var n = next(); LS.del(k); LS.del('nfm-seq:' + k);
-      LS.set(BIG[k], JSON.stringify({ seq: n, size: u8.length, packed: 1 }));
-      return tx('readwrite', function (st) { st.put({ seq: n, packed: u8 }, k); st.delete(k + '-delta'); }).then(function () { return n; }, function () { LS.del(BIG[k]); return false; });   /* resolves to the save number; a patch kept for an older full save goes */
+      var n = next(), was = LS.get(BIG[k]), mark = JSON.stringify({ seq: n, size: u8.length, packed: 1 });
+      LS.set(BIG[k], mark);
+      /* the older copies go only once this one is kept: a page that closes first, or a refusal, leaves the last good copy */
+      return tx('readwrite', function (st) { st.put({ seq: n, packed: u8 }, k); st.delete(k + '-delta'); }).then(function () { LS.del(k); LS.del('nfm-seq:' + k); return n; }, function () { if (LS.get(BIG[k]) === mark) { if (was === null) LS.del(BIG[k]); else LS.set(BIG[k], was); } return false; });   /* resolves to the save number; a patch kept for an older full save goes */
     },
     /** Keeps a patch (LfcPack delta bytes) against the full save numbered baseSeq, next to it, and tells the marker. Resolves true when kept. */
     setDelta: function (k, u8, baseSeq) {
@@ -290,8 +291,8 @@ var saveGraph = debounce(function () {
   var txt = textMayFit(S.graph, 1800000) ? JSON.stringify(S.graph) : graphText(S.graph, 1800000);   /* one whole stringify when it may fit (the quickest), item by item with an early stop when it surely won't */
   if (txt !== null && txt.length < 1800000) { PACKSAVE.n++; PACKSAVE.base = null; PACKSAVE.again = false; if (!SAFE.set('nfm-graph', txt)) saveWarn('graph'); } else saveBig();
 }, 600);
-/* A map over 1.8 MB of text is kept as map-file bytes (LFC-pack, about 4% of the text), packed on the thread the Undo steps use, so the page is not held. The old copy goes first: a page that closes
-   before the packing ends keeps nothing, never an older map that would come back as if it were current. Without a packing thread, IndexedDB or room, the old "too big" notice stands. */
+/* A map over 1.8 MB of text is kept as map-file bytes (LFC-pack, about 4% of the text), packed on the thread the Undo steps use, so the page is not held. The last saved copy stays until the new one
+   is kept: a page that closes before the packing ends comes back one change behind instead of empty. Without a packing thread, IndexedDB or room, the old "too big" notice stands. */
 var PACKSAVE = { n: 0, id: 0, base: null, deltas: 0, flying: false, again: false };   /* base: the last full save made by this page { id, seq, nodes, edges, len } while the saving thread still holds its tables; flying: a save is being made (a change meanwhile only asks for one more after it) */
 /** The rows (index, row, index, row ...) of list b that are not the same objects as list a's, or null past 2,000 rows (edit() replaces changed objects, never changes them in place). */
 function changedRows(a, b) {
@@ -304,7 +305,7 @@ function saveBig() {
   var n = PACKSAVE.n, g = S.graph, stale = function () { return PACKSAVE.n !== n; }, bs = PACKSAVE.base, packOK = typeof savePacker === 'function' && typeof Worker !== 'undefined' && typeof DecompressionStream !== 'undefined' && SAFE.has();
   if (!packOK) { SAFE.del('nfm-graph'); saveWarn('big'); return; }
   var full = function () {
-    PACKSAVE.base = null; SAFE.del('nfm-graph');   /* the old copy goes first: a page that closes before the packing ends keeps nothing, never an older map */
+    PACKSAVE.base = null;
     var later = typeof requestIdleCallback === 'function' ? function (f) { requestIdleCallback(f, { timeout: 3000 }); } : function (f) { setTimeout(f, 50); };
     var id = ++PACKSAVE.id;
     return new Promise(later).then(function () {
