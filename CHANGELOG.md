@@ -8,6 +8,7 @@ Tested one browser at a time in Firefox 158.0, ungoogled-chromium 156.0.8078.79 
 
 ## December 25
 
+- The guided tours tell something about every year while the years play, just as that year appears.
 - Export (2026.12.25.1501): under Advanced, type a target file size, such as 6 MB or 40 KB, and the GIF or video is made to fit at or under it.
 - In the Alike tab's view of all years (2026.12.25.1501), names no longer cover the year words.
 - The guided tours (2026.12.25.1501) show their words right above the moving picture.
