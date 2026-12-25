@@ -24,16 +24,16 @@ var TOUR = { key: [['Democrat', 0], ['Republican', 4], ['Independent', 7]], name
       N.alike.follow([BYRD]); tell('Remember this one: Robert Byrd', 'A Democrat from West Virginia, with the Democrats on 71% of votes. That is just inside the gray middle.'); await sl(6000); } },
     { n: 'the crowded middle.', s: 7, checks: ['Line up, sliding'], pose: { ex: SEN, view: 'line', at: 0, follow: [BYRD] }, run: async function () {
       tell('1971: 42 of 101 were in the middle', 'Byrd is one of them, at 67%. Many others were Southern Democrats, or Republicans from the Northeast.'); await scene('Line up, sliding', async function () { slide(1); await sl(7000); }); } },
-    { n: 'the middle empties.', s: 13, checks: ['Line up, playing the years'], pose: { ex: SEN, view: 'line', at: 1, follow: [BYRD] }, run: async function () {
+    { n: 'the middle empties.', s: 17, checks: ['Line up, playing the years'], pose: { ex: SEN, view: 'line', at: 1, follow: [BYRD] }, run: async function () {
       tell('Now watch the gray middle', 'Seats in the South turn from Democrat to Republican, and each party has fewer members in between.');
-      await scene('Line up, playing the years', async function () { tap('#tab-alike .alk-years button', 'Play'); await till(function () { return N.alike.state().at >= 4.95; }, 60000); tell('1995: 17 are left in the middle', 'The two parties move toward opposite ends.'); await restAt(6); }); } },
+      await sl(3500); await scene('Line up, playing the years', async function () { tap('#tab-alike .alk-years button', 'Play'); await years(6, function (i) { return [1965 + 6 * i + ': ' + N.alike.state().facts.middle[i][0] + ' in the middle', i < 4 ? 'Seats in the South turn from Democrat to Republican, and each party has fewer members in between.' : 'The two parties move toward opposite ends.']; }); await restAt(6); }); } },
     { n: 'a second senator.', s: 7, pose: { ex: SEN, view: 'line', at: 6, follow: [BYRD] }, run: async function () {
       N.alike.follow(BOTH); tell('2001: now also follow Susan Collins', 'A Republican from Maine, with the Democrats on 34% of votes. That is inside the gray middle.'); await sl(7000); } },
     { n: 'two paths.', s: 8, checks: ['Line up, sliding on'], pose: { ex: SEN, view: 'line', at: 6, follow: BOTH }, run: async function () {
       tell('2007: Byrd has left the middle', 'From 71% with the Democrats in 1965, the pale dot, to 90% now. Collins stands almost exactly at the center: 51%.'); await scene('Line up, sliding on', async function () { slide(7); await sl(7500); }); } },
-    { n: 'today.', s: 13, checks: ['Line up, playing to today'], pose: { ex: SEN, view: 'line', at: 7, follow: BOTH }, run: async function () {
-      tell('Who is still in the middle?', 'Byrd served until 2010. Keep an eye on Collins.'); await scene('Line up, playing to today', async function () { tap('#tab-alike .alk-years button', 'Play'); await till(function () { return N.alike.state().at >= 10; }, 60000); await sl(600); });
-      tell('2025: only 1 is left', 'Susan Collins. In 1971 there were 42.'); await sl(5000); } },
+    { n: 'today.', s: 18, checks: ['Line up, playing to today'], pose: { ex: SEN, view: 'line', at: 7, follow: BOTH }, run: async function () {
+      tell('Who is still in the middle?', 'Byrd served until 2010. Keep an eye on Collins.'); await sl(3000); await scene('Line up, playing to today', async function () { tap('#tab-alike .alk-years button', 'Play'); await years(10, function (i) { return [1965 + 6 * i + ': ' + N.alike.state().facts.middle[i][0] + ' in the middle', i < 10 ? 'Byrd served until 2010. Keep an eye on Collins.' : 'Only Susan Collins. In 1971 there were 42.']; }); await sl(2500); });
+      tell('2025: only 1 is left', 'Susan Collins. In 1971 there were 42.', true); await sl(5000); } },
     { n: 'all sixty years in one picture.', s: 8, checks: ['All years, rising into 3D'], pose: { ex: SEN, view: 'line', at: 10, follow: BOTH }, run: async function () {
       tell('All sixty years at once', 'Each row is one Congress, 1965 at the top. The two dark lines are Byrd and Collins, the thick colored ones the party averages.'); await scene('All years, rising into 3D', async function () { tap('#tab-alike .alk-years button', 'All years'); await sl(7500); }); } },
     { n: 'turning it.', s: 10, checks: ['All years, turning in 3D', 'Turned by a finger', 'All years, zooming in 3D', 'Two-finger zoom reached'], pose: { ex: SEN, view: 'line', all: true, follow: BOTH }, run: async function () {
@@ -56,4 +56,4 @@ var TOUR = { key: [['Democrat', 0], ['Republican', 4], ['Independent', 7]], name
       await scene('House, 2D zooming', async function () { D.querySelector('.fam').click(); await sl(2600); D.querySelector('.alk-foot button').click(); await sl(900); }); tap('.alk-tabs button', '3D'); await scene('House, 3D turning and zooming', async function () { await sl(1200); await turn(3000); D.querySelector('.fam').click(); tell('Zoomed in on one group', 'The House members who voted most alike.'); await turn(3000); }); } }
   ] };
 </script>
-<script src="tour.js?v=4"></script></body></html>
+<script src="tour.js?v=5"></script></body></html>

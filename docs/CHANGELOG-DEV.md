@@ -4,6 +4,17 @@ Copyright (c) 2026 LFC Foundry. MIT License.
 
 What changed in each build, newest first, for developers, in three depths: Quick (what changed and whether saved files, saved layouts or settings are affected), Details (where it lives, numbers with the browser named) and Deep (design reasons, tests, what was tried). People who use the app read CHANGELOG.md. Builds are stamped `year.month.day.HHMM` (US Eastern). Builds before 2026.10.26 are backfilled from the build log; their Details give the browsers each build was tested in, and docs/BENCHMARKS.md holds the measurements.
 
+## Tours, December 25: words arrive with their year
+
+### Quick
+Only the tour pages changed (`docs/testers`); the app is still 2026.12.25.1501.
+
+### Details
+`years` in `tour.js` gives each year its own heading and text while the years play, swapped at once instead of faded, a moment before the picture shows the year. The counts come from the app's own data, not from typed numbers. The sentence before each play stands 3 seconds longer.
+
+### Numbers
+Chromium 156, both tours: the words came 83 to 103 ms before their year, 20 of 20 times. Before, only every second stop had words, and they stayed until the next one.
+
 ## 2026.12.25.1501 · Target file size for GIF and video
 
 ### Quick

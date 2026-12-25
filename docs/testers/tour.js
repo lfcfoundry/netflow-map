@@ -50,7 +50,11 @@ async function till(f, ms) { var t = tnow(); while (tnow() - t < (ms || 30000)) 
 function pc(a, p) { a = a.slice().sort(function (x, y) { return x - y; }); return a.length ? a[Math.floor((a.length - 1) * p)] : NaN; }
 function btn(sel, t) { var b = Array.from(D.querySelectorAll(sel)).find(function (x) { return x.textContent === t; }); if (!b) throw new Error('no button called ' + t); return b; }
 function dark() { return typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches; }
-var opened = [], telling = 0; function tell(y, text) { var c = $('c'), put = function () { $('cy').textContent = y; $('cp').textContent = dark() ? text.replace('dark lines', 'white lines') : text; c.className = ''; }; clearTimeout(telling); if (c.hidden) { c.hidden = false; put(); return; } c.className = 'old'; telling = setTimeout(put, 220); }
+/* while the years play, each year brings its own words, a moment before the picture shows it. words(i): [heading, text] of year i. Resolves when the picture reaches year `end`. */
+async function years(end, words) { var had = Math.round(N.alike.state().at); await till(function () { var a = N.alike.state().at, i = Math.min(end, Math.round(a + .08)); if (i > had) { had = i; var q = words(i); tell(q[0], q[1], true); } return a >= end - .05; }, 60000); }
+/* how many of the example's items have at least `least` in the i-th column whose name starts like this */
+function reach(col, i, least) { var ns = N.state.graph.nodes, ks = Object.keys(ns[0].attrs).filter(function (k) { return col.test(k); }); return ns.filter(function (n) { return n.attrs[ks[i]] >= least; }).length; }
+var opened = [], telling = 0; function tell(y, text, now) { var c = $('c'), put = function () { $('cy').textContent = y; $('cp').textContent = dark() ? text.replace('dark lines', 'white lines') : text; c.className = ''; }; clearTimeout(telling); if (now) { put(); return; } if (c.hidden) { c.hidden = false; put(); return; } c.className = 'old'; telling = setTimeout(put, 220); }
 var fps = {}, change = [], watch = 0, w;
 var frame = function () { return new Promise(function (r) { w.requestAnimationFrame(r); }); };
 /* one scene: counts every frame in which the picture moved, and how long the app worked on each */
