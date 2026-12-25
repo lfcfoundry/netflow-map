@@ -1688,6 +1688,11 @@ async function open() {
       NFM.setGraph({ name: 'few', start: 'a', nodes: [{ id: 'a', label: 'a' }, { id: 'b', label: 'b' }], edges: [{ from: 'a', to: 'b' }] }); o.few = await till(() => /at least 5/.test(document.querySelector('.alk-wait').textContent)); return o;
     });
     say(r.ready && r.on === 'concepts,language,nouns,features,facts' && r.lines > 30 && r.fams === 5 && r.ink > 50, `the Alike tab joins alike items and sorts them into families: ${JSON.stringify(r)}`);
+    const big = await ev(async () => {   /* over 800 items and no links: taken from the whole list, so the kinds at its end count too */
+      const g = { name: 'long list', start: 'i0', nodes: [], edges: [] }; for (let i = 0; i < 1600; i++) g.nodes.push({ id: 'i' + i, label: 'Item ' + i, attrs: { Kind: ['oak', 'pine', 'fir', 'elm'][Math.floor(i / 400)], Size: i % 37 } });
+      const st = () => NFM.alike.state(); NFM.setGraph(g); NFM.showTab('alike'); for (let i = 0; i < 1200 && !(st().ready && st().n === 800); i++) await new Promise((ok) => setTimeout(ok, 25)); const t = document.getElementById('tab-alike').innerText; return { n: st().n, on: st().on, says: (t.match(/Compared:[^.]*\./) || [''])[0] };
+    });
+    say(big.n === 800 && /features/.test(big.on) && /800 taken evenly from the whole list of 1,600/.test(big.says), 'a long list without links is compared from its start to its end: ' + JSON.stringify(big));
     say(/weight/i.test(r.only || '') && r.lines2 > 0 && /"features":0/.test(r.saved || ''), 'choosing one column joins by it alone and is kept with the view settings');
     say(/The same .*red.*Close numbers/.test(r.why || '') && r.grid === 5 && r.wide, 'a pair says what it has in common, and the grid shows the same families');
     await D.size(876, 700); const nar = await ev(async () => {   /* between a phone and a wide window: nothing is pushed off the side */

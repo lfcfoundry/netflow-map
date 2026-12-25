@@ -4,16 +4,22 @@ Copyright (c) 2026 LFC Foundry. MIT License.
 
 What changed in each build, newest first, for developers, in three depths: Quick (what changed and whether saved files, saved layouts or settings are affected), Details (where it lives, numbers with the browser named) and Deep (design reasons, tests, what was tried). People who use the app read CHANGELOG.md. Builds are stamped `year.month.day.HHMM` (US Eastern). Builds before 2026.10.26 are backfilled from the build log; their Details give the browsers each build was tested in, and docs/BENCHMARKS.md holds the measurements.
 
-## 2026.12.24.1955 · Calmer names in the Alike network
+## 2026.12.24.2042 · Calmer names in the Alike network; long tables and lists are read from start to end
 
 ### Quick
 No format change.
 
 ### Details
-`src/app/38-labels.js`: names are chosen for where the dots are going (`gx`, `gy`, `ahead`, `reach`), and two names are let in together only if their boxes stay apart on the way there. `src/app/39-alike.js`: hands over those places in 2D, 3D and while the camera moves.
+`src/app/38-labels.js`: names on screen come before new ones; a name in the way glides to a free side of its dot (`slide`); new names wait until their dots have nearly arrived (`land`); names that only cross on the way both stay, the younger one faint (`pass`); places are chosen for where dots are going (`gx`, `gy`).
+`src/app/39-alike.js`: `held()` and `leaders()` name items that fill more of the table first.
+`src/app/38-pattern.js`, `findRuns()`: a series over 80,000 is read in 4 stretches of 20,000 spread from start to end, each kept at its true place in the row; a width counts by the better of all stretches together and the best single one. The score now comes from column sums in one pass instead of two.
+`src/app/39-alike.js`, `gather()`: over 800 items, ties for the last places are taken evenly from the list. The heading says how the 800 were chosen.
 
 ### Technical
-Senate example, six changes of year, two runs each, before and after: names that came or went 152 to 89 (Chromium 156), 160 to 94 (Firefox 158), 148 to 93 (WebKitGTK 2.54.5). App work a frame, average: 1.6 to 1.4, 4.8 to 4.3 and 1.9 to 1.7 ms.
+Senate network, ten changes of year on a stepped clock, before and after: names kept on screen 37 of 196 to 104 of 192; names that came or went 378 to 194.
+
+200,000 and 300,000 numbers, pattern in part of the table: found from any fifth at the start or end (before: only when it lay in the first 80,000). Planted patterns 32 of 32.
+A pattern that fills a fifth or less in the middle of a long table can still be missed.
 
 ## 2026.12.24.1951 · A big map survives full storage; weight 0 means 0; no column left out
 

@@ -8,7 +8,9 @@ Tested one browser at a time in Firefox 158.0, ungoogled-chromium 156.0.8078.79 
 
 ## December 24
 
-- Names in the Alike network (2026.12.24.1955) stay calmer while dots move: a name is picked for where its dot is going, so fewer names come and go.
+- Line up the pattern (2026.12.24.2042) now reads tables of more than 80,000 rows from start to end. Before, it looked at the first 80,000 only, so a pattern that started later was missed.
+- The Alike tab (2026.12.24.2042) takes items evenly from the whole list when a map has more than 800 items and no links. Before, it took the first 800 in the file.
+- Names in the Alike network (2026.12.24.2042) stay calmer while dots move. A name on screen keeps its place before any new one, glides to a free side of its dot instead of leaving, and items that fill more of the table (such as long-serving senators) are named first.
 - Fixed (2026.12.24.1951): when the browser had no room left for this site's saved data, a very big map (about 60,000 items) could be gone after you reloaded the page. It now comes back, with your edits.
 - Changed (2026.12.24.1951): a link weight of 0 now means nobody goes that way. Before, it counted as 1, so odds and simulations that follow the weights can come out different on maps with zeros. A missing weight still counts as 1. When every link out of an item has weight 0, walkers stop there and count as stuck.
 - A column named "constructor", "prototype" or "__proto__" (2026.12.24.1951) is kept when you bring in a file. It gets "(column)" added to its name, and the notes under the file say so. Before, it was left out without a word.

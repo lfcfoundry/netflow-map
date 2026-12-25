@@ -21,13 +21,22 @@ var ALIKE = (function () {
   var nm = function (i) { return map.nodes[i].label; }, P = function (i, j) { return cur.P[i * R.n + j]; };
 
   /* ---------------------------------------------------------------- the data: up to LIMIT items, with what each column holds */
+  /* how much of the table an item fills, 0 to 1: a senator of many years stays through a change of year, so that name goes first */
+  function held(i) { if (!map.held) { var most = 1; map.held = map.nodes.map(function (x) { var n = Object.keys(x.attrs).length; if (n > most) most = n; return n; }).map(function (n) { return n / most; }); } return map.held[i]; }
+  /* the name each family is known by: its most typical member, or one that fills clearly more of the table */
+  var ledBy = null, led = null;
+  function leaders() { if (ledBy !== cur.list) { ledBy = cur.list; led = new Set(cur.list.map(function (g) { var b = g.star; g.items.forEach(function (i) { if (held(i) > held(b) + .1) b = i; }); return b; })); } return led; }
+  function pairsIn() { return map.deg.some(function (d) { return d > 0; }); }
   function gather() {
     var g = S.dg || S.graph, all = g.nodes, lc = NFMLinkCols.pending(S.graph), deg = new Float64Array(all.length), pos = new Map(), pairs = [], i;
     for (i = 0; i < all.length; i++) pos.set(all[i].id, i);
     var see = function (a, b) { if (a === undefined || b === undefined || a === b) return; deg[a]++; deg[b]++; pairs.push(a, b); };
     if (lc) S.graph.edges.length; S.graph.edges.forEach(function (e) { see(pos.get(e.from), pos.get(e.to)); });
     var ids = all.map(function (_, q) { return q; }).filter(function (q) { return !all[q].ghost; });
-    if (ids.length > LIMIT) { ids.sort(function (a, b) { return deg[b] - deg[a] || a - b; }); ids = ids.slice(0, LIMIT).sort(function (a, b) { return a - b; }); }
+    if (ids.length > LIMIT) { ids.sort(function (a, b) { return deg[b] - deg[a] || a - b; }); 
+      /* the items with the most links; where many tie for the last places, they are taken evenly from the whole list, not from its top */
+      var last = deg[ids[LIMIT - 1]], sure = ids.filter(function (q) { return deg[q] > last; }), tie = ids.filter(function (q) { return deg[q] === last; }), room = LIMIT - sure.length;
+      for (i = 0; i < room; i++) sure.push(tie[Math.floor((i + .5) * tie.length / room)]); ids = sure.sort(function (a, b) { return a - b; }); }
     var at = new Int32Array(all.length).fill(-1); ids.forEach(function (q, k) { at[q] = k; });
     var links = []; for (i = 0; i < pairs.length; i += 2) if (at[pairs[i]] >= 0 && at[pairs[i + 1]] >= 0) links.push([at[pairs[i]], at[pairs[i + 1]]]);
     var nodes = ids.map(function (q) { var x = all[q]; return { id: x.id, label: x.label === undefined || x.label === '' ? String(x.id) : String(x.label), group: x.group === undefined || x.group === null ? '' : String(x.group), attrs: {} }; });
@@ -201,7 +210,7 @@ var ALIKE = (function () {
   }
   function counts() {
     var n = keep ? keep.reduce(function (a, b) { return a + b; }, 0) : R.n, lone = 0; for (var i = 0; i < R.n; i++) if ((!keep || keep[i]) && !X.deg[i]) lone++;
-    el.count.textContent = nfmt(L.length) + ' lines join ' + nfmt(n - lone) + ' of ' + nfmt(n) + ' ' + many() + '.' + (lone ? ' The ' + (lone === 1 ? 'other one is' : 'other ' + nfmt(lone) + ' are') + ' not this alike to any.' : '') + (map.total > R.n ? ' Compared: the ' + nfmt(R.n) + ' with the most links, of ' + nfmt(map.total) + '.' : '');
+    el.count.textContent = nfmt(L.length) + ' lines join ' + nfmt(n - lone) + ' of ' + nfmt(n) + ' ' + many() + '.' + (lone ? ' The ' + (lone === 1 ? 'other one is' : 'other ' + nfmt(lone) + ' are') + ' not this alike to any.' : '') + (map.total > R.n ? ' Compared: ' + (pairsIn() ? 'the ' + nfmt(R.n) + ' with the most links, of ' : nfmt(R.n) + ' taken evenly from the whole list of ') + nfmt(map.total) + '.' : '');
   }
   function near(i) { var s = new Map(); L.forEach(function (l) { if (l[0] === i) s.set(l[1], l[2]); else if (l[1] === i) s.set(l[0], l[2]); }); return s; }
   function wire() { X.ids = []; X.lone = []; for (var i = 0; i < R.n; i++) if (!keep || keep[i]) { if (X.deg[i]) { X.at[i] = X.ids.length; X.ids.push(i); } else X.lone.push(i); } X.lone.sort(function (a, b) { return map.deg[b] - map.deg[a]; }); X.pairs = new Int32Array(L.length * 2); L.forEach(function (l, k) { X.pairs[k * 2] = X.at[l[0]]; X.pairs[k * 2 + 1] = X.at[l[1]]; }); X.wire.forEach(function (l) { l.on = false; }); L.forEach(function (l) { var q = l[0] * R.n + l[1], o = X.wire.get(q); if (o) { o.on = true; o.s = l[2]; } else X.wire.set(q, { i: l[0], j: l[1], s: l[2], a: 0, on: true }); }); X.sub = new Float64Array(X.ids.length * 2); X.sub3 = new Float64Array(X.ids.length * 3); X.ver++; }
@@ -282,13 +291,13 @@ var ALIKE = (function () {
     faint.forEach(function (i) { c.globalAlpha = al[i]; c.fillStyle = hue(tint(i)); c.beginPath(); c.arc(sx[i], sy[i], rad(i), 0, 7); c.fill(); });
     for (q = 0; q < all.length; q++) { i = all[q]; if (sx[i] < -50) continue; c.globalAlpha = al[i] * (lit(i) || !N ? (deep && i !== f0 ? 1 - .5 * far[i] : 1) * (lit(i) ? 1 : 1 - .84 * dimmer) : .16); c.fillStyle = hue(tint(i)); c.beginPath(); c.arc(sx[i], sy[i], rad(i), 0, 7); c.fill(); c.lineWidth = i === f0 ? 2.5 : 1.2; c.strokeStyle = i === f0 ? co.fg : co.bg; c.stroke(); }
     /* names: chosen and kept steady by NamePlates (38-labels.js) */
-    var stars = new Set(cur.list.map(function (g) { return g.star; })), list = [], dots = [];
+    var stars = leaders(), list = [], dots = [];
     all.forEach(function (i) {
       if (sx[i] < -50) { X.ox[i] = -99; return; } var sp = X.ox[i] < -90 ? 0 : Math.hypot(sx[i] - X.ox[i], sy[i] - X.oy[i]) * 1000 / dt; X.ox[i] = sx[i]; X.oy[i] = sy[i]; dots.push([sx[i], sy[i], rad(i), i, gx[i], gy[i]]);
-      var row = !X.deg[i], p = i === f0 || pick && i === pick[1] ? 9e3 : !lit(i) && (N || fam) ? 0 : N ? 1e3 + N.get(i) : row ? 400 : stars.has(i) ? 500 : X.deg[i] * 2 + Math.log(1 + map.deg[i]) - (deep ? far[i] * 8 : 0); if (!lit(i) && (N || fam) && !(p >= 9e3)) return;
+      var row = !X.deg[i], p = i === f0 || pick && i === pick[1] ? 9e3 : !lit(i) && (N || fam) ? 0 : N ? 1e3 + N.get(i) : row ? 400 : stars.has(i) ? 500 : X.deg[i] * 2 + 30 * held(i) + Math.log(1 + map.deg[i]) - (deep ? far[i] * 8 : 0); if (!lit(i) && (N || fam) && !(p >= 9e3)) return;
       list.push({ id: i, x: sx[i], y: sy[i], gx: gx[i], gy: gy[i], r: rad(i), p: Math.max(.1, p), text: nm(i), ink: hue(tint(i)), big: p >= 500, sides: row ? [0] : null, hold: al[i] > .6 && (row ? X.t[i] > .97 : X.t[i] < .06), speed: sp, busy: row ? 1e9 : 1 });
     });
-    if (plates.draw(c, list, { w: w, h: h2, dpr: dpr, now: now, phone: phone, fg: co.fg, bg: co.bg, cap: slot.size + Math.round((phone ? 16 : 30) * Math.min(1.8, Math.sqrt(k0))), dots: dots, ahead: steer ? 300 : 350, reach: steer ? 3 : 1.4, keepOff: [[w - (deep ? 152 : 104) - (el.fit.hidden ? 0 : 50), 0, w, 48]] })) moving = true;
+    if (plates.draw(c, list, { w: w, h: h2, dpr: dpr, now: now, phone: phone, fg: co.fg, bg: co.bg, cap: slot.size + Math.round((phone ? 16 : 30) * Math.min(1.8, Math.sqrt(k0))), dots: dots, ahead: steer ? 300 : 350, reach: steer ? 3 : 1.4, land: steer ? 0 : 40, pass: !steer, keepOff: [[w - (deep ? 152 : 104) - (el.fit.hidden ? 0 : 50), 0, w, 48]] })) moving = true;
     c.globalAlpha = 1; cv.setAttribute('aria-label', el.h.textContent + ' ' + el.count.textContent); return moving;
   }
   /* 3D: every dot turned, then drawn smaller and paler the farther it is. far runs from 0 (nearest) to 1. */
