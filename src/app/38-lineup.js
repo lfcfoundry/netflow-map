@@ -4,7 +4,7 @@
  */
 function LineUp(o) {
   /* o: { n, name(i), tint(i), hue(k), on(i) (meets the conditions), groups() [[name, tint]], word } */
-  var D = null, t = 0, goT = null, goA = 0, goU = 0, run = 0, V = null, Qv = null, all = 0, wantAll = false, yaw = 0, tilt = .8, home = false, play = false, waitT = 0, last = 0, fitKey = '', G = null, marks = [], spots = [], names = NamePlates(), FACE = 'px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif', middleNow = 0;
+  var D = null, t = 0, goT = null, goA = 0, goU = 0, run = 0, V = null, Qv = null, all = 0, wantAll = false, yaw = 0, tilt = .8, home = false, play = false, waitT = 0, last = 0, fitKey = '', G = null, marks = [], spots = [], words = new Map(), names = NamePlates(), FACE = 'px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif', middleNow = 0;
   var ease = function (u) { return u * u * (3 - 2 * u); }, clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); }, mix = function (a, b, u) { return a + (b - a) * u; };
   /* 0 at the left edge, 1 at the right; flip puts the high numbers on the left */
   function pos(v) { var u = (v - D.lo) / (D.hi - D.lo); return D.flip ? 1 - u : u; }
@@ -64,6 +64,7 @@ function LineUp(o) {
     if (settle(dt, s.hot)) moving = true;
     var a = Math.floor(t), b = Math.min(L - 1, a + 1), f = t - a, cur = Math.round(t), g = ease(all), cam = s.cam, k = cam.k, sx = function (x) { return (x - w / 2) * k + w / 2 + cam.x; }, sy = function (y) { return (y - h / 2) * k + h / 2 + cam.y; };
     var px = function (u) { return G.side + u * G.W; }, r1 = G.d * .46, step3 = Math.min(G.d * .7, G.high * G.long / Math.max(1, L - 1) * 1.7 / Math.max(6, V.tall)), r3 = phone ? 2.3 : 3.2, hot = V.hot, dim = V.dim, av = Array.from(V.avg.values()), rise = mix(V.rise[a], V.rise[b], f); if (g > 0) { if (steady(w, h, step3 * V.tall * .6, dt)) moving = true; } else Qv = null;
+    if (s.soft) c = s.soft.begin(c, co.bg);   /* until the averages, a slow browser gets one finished picture */
     /* the floor: the middle half, the scale, and in the view of all years the space between the two groups' averages */
     var groups = o.groups(), tick = D.ticks, one = 1 - g; c.lineWidth = 1;
     if (one > .02) {
@@ -86,25 +87,35 @@ function LineUp(o) {
     if (g > .02) also.forEach(function (i) { if (i === hot) return; c.lineWidth = 2.6; c.strokeStyle = co.fg; for (l = 1; l < L; l++) { var p = spots[(l - 1) * o.n + i], m = spots[l * o.n + i]; if (!p || !m) continue; c.globalAlpha = .95 * Math.min(p[3], m[3]); c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(m[0], m[1]); c.stroke(); } });
     marks.forEach(function (m) { var me = m[4] === hot; c.globalAlpha = m[3] * (me ? 1 : 1 - .7 * dim); c.fillStyle = o.hue(o.tint(m[4])); c.beginPath(); c.arc(m[0], m[1], me ? m[2] + (m[2] * .5 + 1) * dim : m[2], 0, 7); c.fill(); if (!me && g < .5 && m[2] > 3) { c.lineWidth = 1; c.strokeStyle = co.bg; c.stroke(); } if (me) { c.globalAlpha = dim; c.lineWidth = 2; c.strokeStyle = co.fg; c.stroke(); } });
     if (also.size) marks.forEach(function (m) { if (!also.has(m[4]) || m[4] === hot) return; c.globalAlpha = m[3]; c.fillStyle = o.hue(o.tint(m[4])); c.beginPath(); c.arc(m[0], m[1], m[2] * 1.4 + .6, 0, 7); c.fill(); c.lineWidth = 2; c.strokeStyle = co.fg; c.stroke(); });
+    /* a thick line through all the averages */
+    av.forEach(function (A) { var ink = o.hue(A.g[1]);
+      if (g > .02) { c.strokeStyle = ink; c.lineWidth = 3.5; c.lineCap = 'round'; var q0 = null; for (l = 0; l < L; l++) { if (A.mean[l] === null) { q0 = null; continue; } var q = view3(A.mean[l], l, 0, w, h); if (q0) { c.globalAlpha = .95 * g * Math.min(A.ma[l], A.ma[l - 1]); if (c.globalAlpha > .01) { c.beginPath(); c.moveTo(sx(q0[0]), sy(q0[1])); c.lineTo(sx(q[0]), sy(q[1])); c.stroke(); } } q0 = q; } c.lineCap = 'butt'; }
+    });
+    if (s.soft) c = s.soft.end();
     /* the averages: a flag under the dots for one year, a thick line through all of them */
     var small = phone ? 12 : 13.5, low = G.low; c.textBaseline = 'middle'; c.lineJoin = 'round';
     var text = function (str, x, y, al, ink, font, align) { if (al < .02) return; c.globalAlpha = al; c.font = font; c.textAlign = align || 'center'; c.lineWidth = 4; c.strokeStyle = co.bg; c.strokeText(str, x, y); c.fillStyle = ink; c.fillText(str, x, y); };
+    /* a year or a title is drawn once, with its outline, into a small picture that later frames copy */
+    var word = function (str, x, y, al, ink, font) {
+      if (al < .02) return; if (!s.soft || !moving) return text(str, x, y, al, ink, font); var key = str + '|' + ink + co.bg + font + s.dpr, p = words.get(key);
+      if (!p) { if (words.size > 200) words.clear(); c.font = font; p = document.createElement('canvas'); var W = c.measureText(str).width + 10, H = 24; p.width = Math.ceil(W * s.dpr); p.height = H * s.dpr; var d = p.getContext('2d'); d.scale(s.dpr, s.dpr); d.font = font; d.textAlign = 'center'; d.textBaseline = 'middle'; d.lineJoin = 'round'; d.lineWidth = 4; d.strokeStyle = co.bg; d.strokeText(str, W / 2, H / 2); d.fillStyle = ink; d.fillText(str, W / 2, H / 2); words.set(key, p); }
+      var pw = p.width / s.dpr, ph = p.height / s.dpr; c.globalAlpha = al; c.drawImage(p, x - pw / 2, y - ph / 2, pw, ph);
+    };
     var flags = [];
     av.forEach(function (A, z) {
       var gr = A.g, ink = o.hue(gr[1]), m0 = A.mean[a], m1 = A.mean[b], here = mix(A.ma[a], A.ma[b], f);
-      if (g > .02) { c.strokeStyle = ink; c.lineWidth = 3.5; c.lineCap = 'round'; var q0 = null; for (l = 0; l < L; l++) { if (A.mean[l] === null) { q0 = null; continue; } var q = view3(A.mean[l], l, 0, w, h); if (q0) { c.globalAlpha = .95 * g * Math.min(A.ma[l], A.ma[l - 1]); if (c.globalAlpha > .01) { c.beginPath(); c.moveTo(sx(q0[0]), sy(q0[1])); c.lineTo(sx(q[0]), sy(q[1])); c.stroke(); } } q0 = q; } c.lineCap = 'butt'; }
       if (m0 === null && m1 === null || one < .02 || z > 1) return; var seen, m = m0 === null ? m1 : m1 === null ? m0 : mix(m0, m1, f), x = sx(px(m)), y = sy(G.floor), str = gr[2] + ' ' + (D.sides ? D.say(100 * (gr[2] === D.sides[0][0] ? 1 - m : gr[2] === D.sides[1][0] ? m : Math.max(m, 1 - m))) + (gr[2] === D.sides[0][0] || gr[2] === D.sides[1][0] ? '' : ' with ' + D.sides[m > .5 ? 1 : 0][0]) : D.say(D.lo + (D.flip ? 1 - m : m) * (D.hi - D.lo))); seen = one * here; c.globalAlpha = seen; c.fillStyle = ink; c.beginPath(); c.moveTo(x, y + 3); c.lineTo(x - 6, y + 12); c.lineTo(x + 6, y + 12); c.fill(); c.font = '700 ' + small + FACE; flags.push({ x: x, w: c.measureText(str).width / 2, str: str, seen: seen, ink: ink });
     });
     /* two averages close together: their words move apart instead of covering each other */
     flags.sort(function (p, q) { return p.x - q.x; }).forEach(function (p) { p.at = clamp(p.x, p.w + 4, w - p.w - 4); }); if (flags.length > 1) { var p0 = flags[0], p1 = flags[1], lap = p0.at + p0.w + 12 - (p1.at - p1.w); if (lap > 0) { p0.at -= lap / 2; p1.at += lap / 2; var off = Math.max(0, p0.w + 4 - p0.at) - Math.max(0, p1.at - (w - p1.w - 4)); p0.at += off; p1.at += off; } }
     flags.forEach(function (p) { text(p.str, p.at, sy(G.floor) + 21, p.seen, p.ink, '700 ' + small + FACE); });
-    tick.forEach(function (v) { text(D.say(D.sides ? Math.max(v, 100 - v) : v), clamp(sx(px(pos(v))), 14, w - 14), h - (phone ? 27 : 28) - low, one, co.muted, (small - 1) + FACE); });
-    text(D.title, w / 2, h - 10, 1, co.muted, (small - 1) + FACE);
+    tick.forEach(function (v) { word(D.say(D.sides ? Math.max(v, 100 - v) : v), clamp(sx(px(pos(v))), 14, w - 14), h - (phone ? 27 : 28) - low, one, co.muted, (small - 1) + FACE); });
+    word(D.title, w / 2, h - 10, 1, co.muted, (small - 1) + FACE);
     if (D.sides) { text('\u2190 With ' + D.sides[0][0], 10, h - 10 - low, 1, o.hue(D.sides[0][1]), '700 ' + small + FACE, 'left'); text('With ' + D.sides[1][0] + ' \u2192', w - 10, h - 10 - low, 1, o.hue(D.sides[1][1]), '700 ' + small + FACE, 'right'); }   /* the two ends say whose side they are */
     /* the year, and how many are in the middle */
     var yr = D.layers[cur].name, head = phone ? 30 : 38; if (yr) text(yr, 10, 24, one, co.fg, '800 ' + head + FACE, 'left');
     var mid = Math.round(mix(G.mid[a][0], G.mid[b][0], f)), of = Math.round(mix(G.mid[a][1], G.mid[b][1], f)); middleNow = mid; if (D.percent) text(mid + ' of ' + of + (D.sides ? ' in the gray middle' : ' between 25% and 75%'), 11, head + 18, one, co.fg, '600 ' + small + FACE, 'left');
-    if (g > .3) { var jump = Math.max(1, Math.round(L / (phone ? 6 : 11))); for (l = 0; l < L; l++) if (l === L - 1 || l % jump === 0 && l < L - jump * .6) { var ql = view3(-.03, l, 0, w, h), qr = view3(1.03, l, 0, w, h), left = ql[0] < qr[0] ? ql : qr; text(D.layers[l].name, clamp(sx(left[0]), 18, w - 18), sy(left[1]) - 8, (g - .3) / .7, co.fg, '700 ' + (small - 1) + FACE); } }
+    if (g > .3) { var jump = Math.max(1, Math.round(L / (phone ? 6 : 11))); for (l = 0; l < L; l++) if (l === L - 1 || l % jump === 0 && l < L - jump * .6) { var ql = view3(-.03, l, 0, w, h), qr = view3(1.03, l, 0, w, h), left = ql[0] < qr[0] ? ql : qr; word(D.layers[l].name, clamp(sx(left[0]), 18, w - 18), sy(left[1]) - 8, (g - .3) / .7, co.fg, '700 ' + (small - 1) + FACE); } }
     /* names: whoever stands farthest from their own group, toward the other one; in the view of all years, only the picked one */
     var list = [], v = D.layers[cur].v, dots = [], M = G.mean[cur]; marks.forEach(function (m) { if (m[3] > .3) dots.push([m[0], m[1], m[2], m[4]]); });
     marks.forEach(function (m) {

@@ -33,6 +33,13 @@ t('same positions when items sit on the same spot (draws from the random generat
   for (const dim of [2, 3]) { const k = 500, g = graph(k, dim, 77, 40), a = run(g, k, dim, 30, false, 3), b = run(g, k, dim, 30, true, 3); ok(b.used, 'wasm did not run'); ok(a.draws > 0 && a.draws === b.draws, 'random draws: JavaScript ' + a.draws + ', wasm ' + b.draws); const d = maxDiff(a.X, b.X); ok(d === 0, dim + 'D difference ' + d); n = a.draws; }
   return n + ' draws, same in both';
 });
+t('a map with unlinked items at the end of the lists still uses the kernel, with the same positions', () => {
+  const k = 360, g = graph(k, 2, 11, 0), X = new Float64Array(k * 2 + 12), mass = new Float64Array(k + 6).fill(1); X.set(g.X); mass.set(g.mass); for (let i = k * 2; i < X.length; i++) X[i] = i;
+  const big = { X, pairs: g.pairs, mass }, a = run(big, k, 2, 30, false, 4), b = run(big, k, 2, 30, true, 4); ok(b.used, 'wasm did not run: ' + W.error); ok(maxDiff(a.X, b.X) === 0, 'positions differ'); ok(b.X[k * 2] === k * 2, 'an unlinked item moved');
+});
+t('one kernel serves call after call, large and small in turn, with the same positions', () => {
+  for (const k of [2000, 200, 900, 150, 2000]) { const g = graph(k, 2, k + 1, 4), a = run(g, k, 2, 12, false, 6), b = run(g, k, 2, 12, true, 6); ok(b.used, 'wasm did not run'); ok(maxDiff(a.X, b.X) === 0, k + ' items: positions differ'); }
+});
 t('small pictures stay on JavaScript (the start-up costs more than it saves)', () => { const g = graph(60, 2, 4, 0), r = run(g, 60, 2, 10, true, 1); ok(!r.used, 'used wasm for 60 items'); });
 t('whole arrangements match: Force, 3D force and group clusters', () => {
   const g = GEN.graph('moderate', 1500, 5), dg = NFMColumns.derive(JSON.parse(JSON.stringify(g)));
