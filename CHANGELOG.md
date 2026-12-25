@@ -8,6 +8,10 @@ Tested one browser at a time in Firefox 158.0, ungoogled-chromium 156.0.8078.79 
 
 ## December 24
 
+- The online tour of family size (2026.12.24.1911) now starts by showing what a dot is and what every color means, and nothing moves until you tap Start. It tells one story, keeps the color key on screen, and uses the whole window on a laptop. The Senate tour has a color key and uses the whole window too.
+- Line up in the Alike tab (2026.12.24.1911): the dots are bigger when the window has room for them.
+- Playing the years in the Alike tab (2026.12.24.1911) is smoother in browsers built on WebKitGTK: about 40 pictures a second instead of 31 on our test machine.
+- Fixed (2026.12.24.1911): in a window between about 820 and 1,060 pixels wide, two of the Alike tab's buttons were pushed off the side and the top bar was wider than the page.
 - Network maps (2026.12.24.1748) stay the right way round after you add or remove something. Before, the whole picture could turn or mirror itself.
 - New example (2026.12.24.1733): family size and length of life in 159 countries, every ten years from 1963 to 2023. It opens in the Alike tab; press Play to watch families get smaller.
 - Our second online tour tells that story and measures the app as it plays.

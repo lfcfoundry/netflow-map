@@ -4,15 +4,17 @@
  */
 function LineUp(o) {
   /* o: { n, name(i), tint(i), hue(k), on(i) (meets the conditions), groups() [[name, tint]], word } */
-  var D = null, t = 0, goT = null, goA = 0, goU = 0, run = 0, V = null, Qv = null, all = 0, wantAll = false, yaw = 0, tilt = .8, home = false, play = false, waitT = 0, last = 0, fitKey = '', G = null, marks = [], names = NamePlates(), FACE = 'px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif', middleNow = 0;
+  var D = null, t = 0, goT = null, goA = 0, goU = 0, run = 0, V = null, Qv = null, all = 0, wantAll = false, yaw = 0, tilt = .8, home = false, play = false, waitT = 0, last = 0, fitKey = '', G = null, marks = [], spots = [], names = NamePlates(), FACE = 'px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif', middleNow = 0;
   var ease = function (u) { return u * u * (3 - 2 * u); }, clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); }, mix = function (a, b, u) { return a + (b - a) * u; };
   /** d: { layers: [{ name, v: Float64Array (NaN for none) }], lo, hi, percent, say(v), title } */
   function data(d) { var was = D && D.layers.length; D = d; fitKey = ''; if (was !== d.layers.length) { t = 0; goT = null; all = 0; wantAll = false; } t = Math.min(t, d.layers.length - 1); names.clear(); }
   function redo() { fitKey = ''; }
   function meanOf(k, l) { var s = 0, c = 0, v = D.layers[l].v; for (var i = 0; i < o.n; i++) if (o.tint(i) === k && v[i] === v[i] && o.on(i)) { s += v[i]; c++; } return c ? [s / c, c] : null; }
+  /* on a wide window: the largest dots whose tallest stack still fits under the year */
+  function roomy(W, high, L) { for (var d = 24; d > 11; d--) { var bins = Math.max(8, Math.floor(W / d)), top = L.reduce(function (m, y) { var c = new Int32Array(bins); for (var i = 0; i < o.n; i++) if (y.v[i] === y.v[i]) m = Math.max(m, ++c[slot(y.v[i], bins)]); return m; }, 0); if (top * d <= high) return d; } return 11; }
   /* where every dot stands in every year: a column by value, a place in the stack by group and value */
   function fit(w, h, phone) {
-    var k = w + '|' + h + '|' + phone; if (k === fitKey) return; fitKey = k; var side = phone ? 20 : 44, W = w - 2 * side, top = phone ? 66 : 74, floor = h - (phone ? 66 : 72), high = floor - top, d = phone ? 11 : clamp(W / 62, 11, 15), L = D.layers, bins = Math.max(8, Math.floor(W / d));
+    var k = w + '|' + h + '|' + phone; if (k === fitKey) return; fitKey = k; var side = phone ? 20 : 44, W = w - 2 * side, top = phone ? 66 : 74, floor = h - (phone ? 66 : 72), high = floor - top, L = D.layers, d = phone ? 11 : roomy(W, high, L), bins = Math.max(8, Math.floor(W / d));
     G = { side: side, W: W, floor: floor, high: high, d: d, bins: bins, tall: 1, long: clamp(1.15 * W / high * .9, 1.2, 2.1), x: [], y: [], rise: [], mean: [], mid: [] };
     L.forEach(function (y, l) {
       var x = new Float32Array(o.n).fill(-1), s = new Float32Array(o.n), at = [], cnt = new Int32Array(bins), m = 0, m0 = 1; for (var i = 0; i < o.n; i++) if (y.v[i] === y.v[i]) at.push(i);
@@ -69,14 +71,13 @@ function LineUp(o) {
       if (av.length >= 2) { c.globalAlpha = .1 * g * av[0].ma.reduce(function (q, m, k) { return Math.max(q, Math.min(m, av[1].ma[k])); }, 0); c.fillStyle = co.fg; c.beginPath(); var pt = function (l, A) { if (A.mean[l] === null || A.ma[l] < .05) return; var q = view3(A.mean[l], l, 0, w, h); c.lineTo(sx(q[0]), sy(q[1])); }; for (l = 0; l < L; l++) pt(l, av[0]); for (l = L - 1; l >= 0; l--) pt(l, av[1]); c.fill(); }
     }
     /* the dots */
-    marks.length = 0; var add = function (x, y, r, al, i, l, z) { if (al > .015) marks.push([sx(x), sy(y), r * k, al, i, l, z]); };
+    marks.length = 0; if (spots.length !== o.n * L) spots = new Array(o.n * L); spots.fill(null); var add = function (x, y, r, al, i, l, z) { if (al > .015) marks.push(spots[l * o.n + i] = [sx(x), sy(y), r * k, al, i, l, z]); };
     for (l = 0; l < L; l++) { var mine = l === cur, X = G.x[l], Y = V.y[l], show = mine ? 1 : ease(clamp(all * 1.6 - Math.abs(l - cur) / L * .6, 0, 1)); if (g < .001 && !mine || g > 0 && show < .01) continue; if (g < .001) break;
       for (i = 0; i < o.n; i++) if (X[i] >= 0) { var q = view3(X[i], l, (Y[i] + .5) * step3, w, h), e = mine ? g : 1; add(mix(px(X[i]), q[0], e), mix(G.floor - G.d / 2 - Y[i] * rise, q[1], e), mix(r1, r3 * q[2], e), show * (.1 + .82 * V.on[i]), i, l, q[3]); } }
     if (g < .001) for (i = 0; i < o.n; i++) { var ha = G.x[a][i] >= 0, hb = G.x[b][i] >= 0; if (!ha && !hb) continue; var u = ha && hb ? f : ha ? 0 : 1, al = ha && hb ? 1 : ha ? clamp(1 - f * 1.7, 0, 1) : clamp(f * 1.7 - .7, 0, 1), lift = ha && hb ? 0 : (ha ? f : 1 - f) * 16; add(px(mix(G.x[a][i], G.x[b][i], u)), G.floor - G.d / 2 - mix(V.y[a][i], V.y[b][i], u) * rise - lift, r1, al * (.1 + .9 * V.on[i]), i, cur, 0); }
     if (g > .5 && Math.abs(yaw) > .02) marks.sort(function (p, q) { return q[6] - p[6]; });
     if (g > .02) {   /* one thin line for each item through its years, so the years read as streams */
-      var prev = new Map(), seg = []; marks.slice().sort(function (p, q) { return p[5] - q[5]; }).forEach(function (m) { var p = prev.get(m[4]); if (p && m[5] === p[5] + 1) seg.push([p, m]); prev.set(m[4], m); });
-      seg.forEach(function (z) { var me = z[0][4] === hot; c.globalAlpha = (me ? mix(.1, 1, dim) : mix(.1, .03, dim)) * Math.min(z[0][3], z[1][3]); c.lineWidth = me ? 1 + 2 * dim : 1; c.strokeStyle = me && dim > .5 ? co.fg : o.hue(o.tint(z[0][4])); c.beginPath(); c.moveTo(z[0][0], z[0][1]); c.lineTo(z[1][0], z[1][1]); c.stroke(); });
+      for (l = 1; l < L; l++) for (i = 0; i < o.n; i++) { var p = spots[(l - 1) * o.n + i], m = spots[l * o.n + i], me = i === hot; if (!p || !m) continue; c.globalAlpha = (me ? mix(.1, 1, dim) : mix(.1, .03, dim)) * Math.min(p[3], m[3]); c.lineWidth = me ? 1 + 2 * dim : 1; c.strokeStyle = me && dim > .5 ? co.fg : o.hue(o.tint(i)); c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(m[0], m[1]); c.stroke(); }
     }
     marks.forEach(function (m) { var me = m[4] === hot; c.globalAlpha = m[3] * (me ? 1 : 1 - .7 * dim); c.fillStyle = o.hue(o.tint(m[4])); c.beginPath(); c.arc(m[0], m[1], me ? m[2] + (m[2] * .5 + 1) * dim : m[2], 0, 7); c.fill(); if (!me && g < .5 && m[2] > 3) { c.lineWidth = 1; c.strokeStyle = co.bg; c.stroke(); } if (me) { c.globalAlpha = dim; c.lineWidth = 2; c.strokeStyle = co.fg; c.stroke(); } });
     /* the averages: a flag under the dots for one year, a thick line through all of them */
@@ -100,7 +101,7 @@ function LineUp(o) {
     /* names: whoever stands farthest from their own group, toward the other one; in the view of all years, only the picked one */
     var list = [], v = D.layers[cur].v, dots = [], M = G.mean[cur]; marks.forEach(function (m) { if (m[3] > .3) dots.push([m[0], m[1], m[2], m[4]]); });
     marks.forEach(function (m) {
-      var i = m[4], p = 0; if (i === s.hot) { if (g > .5 && m[5] !== lastYear(i)) return; p = 2000; } else { if (g > .02 || !o.on(i) || v[i] !== v[i]) return; var own = groups.findIndex(function (z) { return z[1] === o.tint(i); }); if (groups.length >= 2 && own >= 0 && own < 2) { var u = (v[i] - D.lo) / (D.hi - D.lo), far = Math.abs(u - M[own]) / Math.max(.08, Math.abs(M[own] - M[1 - own])); if ((u - M[own]) * (M[1 - own] - M[own]) > 0 && far > .2) p = 100 * far; } else if (groups.length < 2) { var u2 = G.x[cur][i]; p = 60 * Math.abs(u2 - .5) * 2; if (G.y[cur][i] > 0) p = 0; } }
+      var i = m[4], p = 0; if (i === s.hot) { if (g > .5 && m[5] !== lastYear(i)) return; p = 2000; } else { if (s.only || g > .02 || !o.on(i) || v[i] !== v[i]) return; var own = groups.findIndex(function (z) { return z[1] === o.tint(i); }); if (groups.length >= 2 && own >= 0 && own < 2) { var u = (v[i] - D.lo) / (D.hi - D.lo), far = Math.abs(u - M[own]) / Math.max(.08, Math.abs(M[own] - M[1 - own])); if ((u - M[own]) * (M[1 - own] - M[own]) > 0 && far > .2) p = 100 * far; } else if (groups.length < 2) { var u2 = G.x[cur][i]; p = 60 * Math.abs(u2 - .5) * 2; if (G.y[cur][i] > 0) p = 0; } }
       if (p) list.push({ id: i, x: m[0], y: m[1], r: m[2], p: p, text: o.name(i), ink: o.hue(o.tint(i)), big: p >= 1000, sides: m[0] < w * .55 ? [0, 2] : [1, 2], hold: goT === null || p >= 1000 || Math.abs(t - Math.round(t)) < .1, speed: 0, busy: 3 });
     });
     list.sort(function (p, q) { return q.p - p.p; }); if (names.draw(c, list.slice(0, 40), { w: w, h: G.floor + 4, dpr: s.dpr, now: s.now, phone: phone, fg: co.fg, bg: co.bg, cap: phone ? 6 : 12, dots: dots, keepOff: [[0, 0, phone ? 200 : 250, head + 28], [w - 110, 0, w, 46]] })) moving = true;

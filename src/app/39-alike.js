@@ -8,7 +8,7 @@ var ALIKE = (function () {
   var SAY = { concepts: 'what the words mean', language: 'how the text is worded', nouns: 'things and names mentioned', features: 'values in common', facts: 'numbers that are close', links: 'linked to the same items' };
   var root = null, el = {}, W = null, map = null, R = null, key = 0, C = null, mode = 'net', cur = {}, F = [], f = 0, zoom = null, pick = null, dot = -1, geo = null, X = null, L = [], keep = null, hueOf = null, HUE = HUE_L;
   var heat = 0, raf = 0, view = null, cam = { k: 1, x: 0, y: 0 }, before = null, want = null, busy = false, turn = 0, asked = null, rounds = [], axes = null, playT = 0, dye = null, restT = 0, askAt = 0, widths = new Map(), laid = false, doneTurn = 0;
-  var arrive = false, sorting = null, yaw = .5, tilt = .35, spin = false, view3 = null, goal = null, fam = null, conds = [], where = [], filterMs = 0, line = null, plates = null, frameAt = 0, lineCol = '', frameMs = 16, morph = null, famU = 0, famWas = null, camV = [0, 0, 0], viewV = [0, 0, 0, 0], view3V = [0, 0, 0, 0, 0];   /* the 3D view's angle; where the camera is heading (a list of items, empty for all of them); the family looked at; the conditions */
+  var bareOnly = false, arrive = false, sorting = null, yaw = .5, tilt = .35, spin = false, view3 = null, goal = null, fam = null, conds = [], where = [], filterMs = 0, line = null, plates = null, frameAt = 0, lineCol = '', frameMs = 16, morph = null, famU = 0, famWas = null, camV = [0, 0, 0], viewV = [0, 0, 0, 0], view3V = [0, 0, 0, 0, 0];   /* the 3D view's angle; where the camera is heading (a list of items, empty for all of them); the family looked at; the conditions */
   var defaults = function () { return { w: {}, feat: null, fact: null, min: .95, per: 3, dye: '' }; };
   var cap1 = function (s) { s = String(s); return s.charAt(0).toUpperCase() + s.slice(1); }, short = function (k) { return String(k).replace(/ \(.*/, ''); }, bare = function (k) { return String(k).replace(/ \((%|\$|sq km|years)\)/, ''); };
   var midway = function (s) { return /^.[A-Z0-9]/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1); };   /* mid-sentence: Passage 2017 becomes passage 2017, GDP stays */
@@ -246,7 +246,7 @@ var ALIKE = (function () {
     var z = sizeOf(), phone = z.phone, w = z.w, h2 = z.h, cv = el.net, dpr = Math.max(1, window.devicePixelRatio || 1), c = cv.getContext('2d'), co = colors(), n = R.n, moving = false, i, q; if (w < 40) return false;
     if (fit(cv, w, h2)) { view = null; if (line) line.redo(); }
     var now = performance.now(), dt = Math.min(50, now - frameAt || 16); frameAt = now; frameMs = dt;
-    if (mode === 'line') { c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h2); moving = chase(w, h2, 0, 0) || moving; moving = line.paint(c, { w: w, h: h2, dpr: dpr, now: now, phone: phone, cam: cam, co: co, hot: dot }) || moving; if (!playT && !dot0()) lineWord(); cv.setAttribute('aria-label', el.h.textContent); return moving; }
+    if (mode === 'line') { c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h2); moving = chase(w, h2, 0, 0) || moving; moving = line.paint(c, { w: w, h: h2, dpr: dpr, now: now, phone: phone, cam: cam, co: co, hot: dot, only: bareOnly }) || moving; if (!playT && !dot0()) lineWord(); if (cv.getAttribute('aria-label') !== el.h.textContent) cv.setAttribute('aria-label', el.h.textContent); return moving; }
     if (follow(dt)) moving = true;
     /* the row of items that are not this alike to any */
     var fam = 'px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif', fs = phone ? 11 : 12.5, sf = fs + fam, slot = new Map(), strip = 0, more = null, lead = 'Not this alike to any:'; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h2);
@@ -398,7 +398,9 @@ var ALIKE = (function () {
     el.year.max = Math.max(1, layers.length - 1); el.year.hidden = el.yplay.hidden = el.yall.hidden = layers.length < 2; if (!axes) kinds = R.fact; el.ycol.hidden = kinds.length < 2; clear(el.ycol); if (kinds.length > 1) { kinds.forEach(function (c) { el.ycol.append(opt(c, cap1(bare(c)))); }); el.ycol.value = axes ? what[0] : lineCol; } yearWord();
   }
   function sides2() { if (!dye) return []; var m = new Map(), t = 0, i; for (i = 0; i < R.n; i++) if (meets(i)) { m.set(tint(i), (m.get(tint(i)) || 0) + 1); t++; } return dye.key.filter(function (k) { return k[0] !== 'Others' && m.get(k[1]) >= Math.max(3, t * .1); }).slice(0, 4).map(function (k) { return [k[0], k[1], PARTY[k[0].toLowerCase()] !== undefined ? k[0] + 's' : k[0]]; }); }
-  function yearWord() { if (!line) return; el.year.value = line.at(); el.yplay.textContent = line.playing() ? 'Stop' : 'Play'; el.yall.textContent = line.isAll() ? 'One year' : 'All years'; el.year.disabled = line.isAll(); free(); }
+  /* runs for every picture while the years play: only what changed is written, because each write makes the browser lay the page out again */
+  function put(e, k, v) { if (e[k] !== v) e[k] = v; }
+  function yearWord() { if (!line) return; var at = line.at(), one = el.year.max / 200; if (Math.abs(el.year.value - at) >= one || at === Math.round(at)) put(el.year, 'value', String(Math.round(at * 100) / 100)); put(el.yplay, 'textContent', line.playing() ? 'Stop' : 'Play'); put(el.yall, 'textContent', line.isAll() ? 'One year' : 'All years'); put(el.year, 'disabled', line.isAll()); free(); }
   function dot0() { return dot >= 0 || !!pick; }
   function lineWord() { var t = line.sentence(); if (t && el.h.textContent !== t) say(t); }
   function filter(same) {
@@ -488,7 +490,7 @@ var ALIKE = (function () {
   function zoomBy(z, mx, my) { goal = null; var s = sizeOf(), k = Math.max(1, Math.min(8, cam.k * z)), q = k / cam.k, cx = s.w / 2, cy = s.h / 2; cam = k === 1 ? { k: 1, x: 0, y: 0 } : { k: k, x: (cam.x - (mx - cx)) * q + (mx - cx), y: (cam.y - (my - cy)) * q + (my - cy) }; el.fit.hidden = k === 1; free(); wake(0); }
   function step(z) { var s = sizeOf(); zoomBy(z, s.w / 2, s.h / 2); }
   function turns() { return mode === 'deep' || mode === 'line' && line && line.isAll(); }
-  function free() { el.net.style.touchAction = turns() || cam.k > 1 ? 'none' : 'pan-y'; }   /* in 3D one finger turns the picture; zoomed in: one finger moves the picture; otherwise it scrolls the page */
+  function free() { put(el.net.style, 'touchAction', turns() || cam.k > 1 ? 'none' : 'pan-y'); }   /* in 3D one finger turns the picture; zoomed in: one finger moves the picture; otherwise it scrolls the page */
   function build() {
     root = $('tab-alike'); var mk = function (k, tag, attrs, kids) { return (el[k] = h(tag, attrs, kids)); };
     root.append(mk('wait', 'div', { class: 'alk-wait' }), mk('body', 'div', { class: 'alk', hidden: true }, [
@@ -525,7 +527,7 @@ var ALIKE = (function () {
     changed: function () { if (S.tab === 'alike' && root) { clearTimeout(askAt); askAt = setTimeout(api.open, 120); } },
     left: function () { stopPlay(); spin = false; if (el.spin) turnWord(); clearTimeout(restT); restT = setTimeout(function () { if (S.tab !== 'alike') { stopWorker(); if (R && laid) { R = null; X = null; cur = {}; seen = -1; plates = null; line = null; } } }, 60000); },   /* a minute away: the worker and its tables go, and coming back compares again */
     state: function () { return { ready: laid && !!R && !!X, n: R && R.n, on: R && R.on, ms: R && R.ms, laps: R && R.laps, turn: turn, done: doneTurn, linesMs: api.linesMs, lines: L.length, moving: mode === 'grid' ? !!sorting && !sorting.over : !!raf, sorting: sorting && sorting.step, rounds: rounds, head: el.h && el.h.textContent, mode: mode, shown: X && X.ids.length + X.lone.length, zoom: cam.k, angle: mode === 'line' && line ? line.spun() : yaw, at: line && line.at(), every: !!line && line.isAll(), facts: line && line.facts(), names: (mode === 'line' && line ? line.names : plates || NamePlates()).tally, labels: (mode === 'line' && line ? line.names : plates || NamePlates()).shown().map(function (i) { return nm(i); }), focus: !!fam, filterMs: filterMs, order: cur.order, list: cur.list, choice: C }; },
-    dot: function (label) { dot = map.nodes.findIndex(function (x) { return x.label === label; }); pick = null; spot(); }, pair: function (a, b) { var ix = function (s) { return map.nodes.findIndex(function (x) { return x.label === s; }); }; dot = -1; if (mode === 'grid') { pick = [ix(a), ix(b)]; say(a + ' and ' + b); show(); } else pairUp([ix(a), ix(b)]); }, name: function (i) { return nm(i); }, clearRounds: function () { rounds = []; }, sortGrid: function (hold, each) { if (mode === 'grid' && sorting) sorting.again(hold, each); }
+    onlyPicked: function (v) { bareOnly = !!v; wake(0); }, dot: function (label) { dot = map.nodes.findIndex(function (x) { return x.label === label; }); pick = null; spot(); }, pair: function (a, b) { var ix = function (s) { return map.nodes.findIndex(function (x) { return x.label === s; }); }; dot = -1; if (mode === 'grid') { pick = [ix(a), ix(b)]; say(a + ' and ' + b); show(); } else pairUp([ix(a), ix(b)]); }, name: function (i) { return nm(i); }, clearRounds: function () { rounds = []; }, sortGrid: function (hold, each) { if (mode === 'grid' && sorting) sorting.again(hold, each); }
   };
   return api;
 })();

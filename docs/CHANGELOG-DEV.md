@@ -4,6 +4,20 @@ Copyright (c) 2026 LFC Foundry. MIT License.
 
 What changed in each build, newest first, for developers, in three depths: Quick (what changed and whether saved files, saved layouts or settings are affected), Details (where it lives, numbers with the browser named) and Deep (design reasons, tests, what was tried). People who use the app read CHANGELOG.md. Builds are stamped `year.month.day.HHMM` (US Eastern). Builds before 2026.10.26 are backfilled from the build log; their Details give the browsers each build was tested in, and docs/BENCHMARKS.md holds the measurements.
 
+## 2026.12.24.1911 · A family size tour that explains itself; the Alike tab in a narrow window
+
+### Quick
+No format or settings change.
+
+### Details
+`docs/testers/families.html`: a start page (one dot, one real country, all seven colors), one story, and no network or grid scenes (the Senate tour measures those). `tour.js`: `TOUR.key` keeps a color key on screen and checks it against the app's own key; the picture takes the whole frame (the hidden side column kept its room before, so half the picture was blank above 820 pixels); each scene's line now says when its slow frames came. `tour.css`: from 1,000 pixels wide the words and key stand beside the picture. `alike.html` has a key too.
+`src/app.css`: from 821 to 1,060 pixels the Alike grid keeps a 330 pixel side column in every view and the top tabs sit closer. `38-lineup.js`: on a wide window the dots grow up to 24 pixels, as long as the tallest stack fits; lines through the years no longer sort all dots each frame. `39-alike.js`: `NFM.alike.onlyPicked(true)` shows only the picked item's name in Line up.
+
+Playing the years wrote the slider, both button words and the picture's label again for every frame, so the page was laid out each time. Only changes are written now, the slider moves in steps of about one pixel, and `.alk-years` has `contain:layout paint`. WebKitGTK 2.54.5, 1100 x 800, families example: playing 31 ms a frame before, 26 to 27 ms now; rising into 3D level (28.8 and 29.1 ms, middle of nine).
+
+### Deep
+A tour that was only looked at in a phone-sized window hid the blank half and the squeezed buttons; both sizes are now looked at. Tried and dropped: drawing the thin lines in fewer, longer strokes (Firefox 158: 21 ms a frame instead of 11 in the middle) and copying dots from ready-made pictures (no gain in Firefox, 53 ms a frame instead of 33 in WebKitGTK).
+
 ## 2026.12.24.1748 · A network map stays the right way round after an edit
 
 ### Quick
