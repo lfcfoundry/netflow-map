@@ -4,6 +4,20 @@ Copyright (c) 2026 LFC Foundry. MIT License.
 
 What changed in each build, newest first, for developers, in three depths: Quick (what changed and whether saved files, saved layouts or settings are affected), Details (where it lives, numbers with the browser named) and Deep (design reasons, tests, what was tried). People who use the app read CHANGELOG.md. Builds are stamped `year.month.day.HHMM` (US Eastern). Builds before 2026.10.26 are backfilled from the build log; their Details give the browsers each build was tested in, and docs/BENCHMARKS.md holds the measurements.
 
+## 2026.12.25.1111 · No claims that are only chance
+
+### Quick
+No format change, no new setting.
+
+### Details
+Pattern finder (`findRuns` in `src/app/38-pattern.js`): one fixed limit was too low for numbers whose neighbors depend on each other. When a table under 8,000 numbers has a candidate, 39 made-up tables with the same step-to-step memory (second-order autoregression) are scored, and a width stays only when it beats the best width of at least 38 of them. Five are enough when it scores twice the best of them.
+Alike (`weak` in `src/alike.js`): with several comparisons, families count as weak when two members land together again in under 52% of regroupings. With numbers only (three columns or more), the table is compared with itself after each column is shuffled: both the spread of the distances and the firmness of the families must be no better. Links, two columns and other single comparisons are not judged.
+
+### Numbers
+Pattern claimed where there is none, of 400 made-up tables a kind, 2026.12.25.0302 and this build: strongly bouncing 36.3% and 3.3%, bouncing 16.3% and 1.5%, swaying 12.8% and 2.3%, noise 0.3% and 0.3%, random walk 0.8% and 0.8%. Real patterns found: the same count in all 24 kinds of test.
+Time to the answer when there is a pattern, Firefox 158: 300 numbers 3 and 5 ms, 2,000 numbers 6 and 54 ms, 7,900 numbers 21 and 133 ms.
+Families, 8 real tables, 8 samples each: 0 of 64 doubted; the same samples with every column shuffled: 55 of 64 caught. Colors and parties dealt at random: 0 of 16,000 claimed.
+
 ## 2026.12.25.0302 · Faster Alike pictures in WebKitGTK
 
 ### Quick
