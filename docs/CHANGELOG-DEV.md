@@ -4,6 +4,21 @@ Copyright (c) 2026 LFC Foundry. MIT License.
 
 What changed in each build, newest first, for developers, in three depths: Quick (what changed and whether saved files, saved layouts or settings are affected), Details (where it lives, numbers with the browser named) and Deep (design reasons, tests, what was tried). People who use the app read CHANGELOG.md. Builds are stamped `year.month.day.HHMM` (US Eastern). Builds before 2026.10.26 are backfilled from the build log; their Details give the browsers each build was tested in, and docs/BENCHMARKS.md holds the measurements.
 
+## 2026.12.25.1501 · Target file size for GIF and video
+
+### Quick
+One new setting, empty by default (`target` in `nfm-gif`): empty makes the same bytes as before. No format change.
+
+### Details
+`gifFit` (`src/app/72-gif.js`) makes the animation several times and keeps the largest one at or under the target. GIF: a ladder from rich to simple (picture size, then colors, then color tolerance, the frame rate last). Video: the bit rate follows the target, the picture size follows the bit rate; an encoder that refuses a size or rate costs one try, not the result; it stops when the largest picture gains nothing from a higher rate.
+`gifBytes` needs a unit; 1 KB is 1,000 bytes; "1,500 KB" is 1.5 MB. The line under the field says how the text was understood, and a text that is not a size makes nothing.
+`src/video.js` takes a `bitrate`.
+Line up (`src/app/38-lineup.js`): names keep off the year words in the view of all years.
+Tours (`docs/testers`): the words stand right above the picture; on a laptop the buttons and the color key are on the left.
+
+### Numbers
+A flat map with 4 states and a 159-item 3D turn, targets from 6 KB to 6 MB, Firefox 158, Chromium 156 and WebKitGTK 2.54.5: no file over its target; 82 to 98% of it, except where the largest picture (2560 wide) is already smaller. Longest: 19.8 s (600 KB WebM, WebKitGTK).
+
 ## 2026.12.25.1218 · Ghosts of the first year, and steadier movement in Firefox
 
 ### Quick
