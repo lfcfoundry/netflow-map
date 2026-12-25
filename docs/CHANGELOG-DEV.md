@@ -4,6 +4,14 @@ Copyright (c) 2026 LFC Foundry. MIT License.
 
 What changed in each build, newest first, for developers, in three depths: Quick (what changed and whether saved files, saved layouts or settings are affected), Details (where it lives, numbers with the browser named) and Deep (design reasons, tests, what was tried). People who use the app read CHANGELOG.md. Builds are stamped `year.month.day.HHMM` (US Eastern). Builds before 2026.10.26 are backfilled from the build log; their Details give the browsers each build was tested in, and docs/BENCHMARKS.md holds the measurements.
 
+## 2026.12.25.0045 · The Alike color key follows dark and light
+
+### Quick
+No format change.
+
+### Details
+`src/app/39-alike.js`: `legend()` draws the color key. `colorBy()` sets the colors first, and `colors()` draws the key again when the theme changed. Before, the key kept the light colors when the app started dark or turned dark on another tab. Found by a phone run of the Senate tour in dark mode ("Colors explained on screen: 0 of 3").
+
 ## 2026.12.25.0007 · Even movement: the map is placed by the time of the frame
 
 ### Quick

@@ -252,7 +252,9 @@ var ALIKE = (function () {
   /* A name is drawn once, with its outline, into a small picture that later frames copy: writing outlined text every frame was the slowest part of a moving network. */
   function sizeOf() { var phone = innerWidth <= 820, w = el.nbox.clientWidth, H = root.clientHeight; return { phone: phone, w: w, h: root.dataset.full ? Math.max(240, H - (mode === 'line' ? 78 : 22)) : phone ? Math.round(Math.min(H * .56, w * 1.05)) : Math.max(380, H - 160) }; }
   function fit(cv, w, h2) { var d = Math.max(1, window.devicePixelRatio || 1), a = Math.round(w * d), b = Math.round(h2 * d); if (cv.width !== a || cv.height !== b) { cv.style.width = w + 'px'; cv.style.height = h2 + 'px'; cv.width = a; cv.height = b; return true; } return false; }
-  function colors() { var s = getComputedStyle(document.documentElement), g = function (k) { return s.getPropertyValue(k).trim(); }; var dark = themeName() === 'dark'; HUE = dark ? HUE_D : HUE_L; return { fg: g('--fg'), bg: g('--bg'), muted: g('--muted'), cell: dark ? '#e8ebf2' : '#1d2330', on: dark ? '#0d1220' : '#fff' }; }
+  /* the color key; made again when the app turns dark or light, so it always shows the colors of the dots */
+  function legend() { mount(el.key, dye ? dye.key.map(function (k) { return h('span', null, [h('i', { style: { background: hue(k[1]) } }), k[0]]); }) : []); }
+  function colors() { var s = getComputedStyle(document.documentElement), g = function (k) { return s.getPropertyValue(k).trim(); }; var dark = themeName() === 'dark', was = HUE; HUE = dark ? HUE_D : HUE_L; if (HUE !== was && dye) legend(); return { fg: g('--fg'), bg: g('--bg'), muted: g('--muted'), cell: dark ? '#e8ebf2' : '#1d2330', on: dark ? '#0d1220' : '#fff' }; }
   function paint() {
     var z = sizeOf(), phone = z.phone, w = z.w, h2 = z.h, cv = el.net, dpr = Math.max(1, window.devicePixelRatio || 1), c = cv.getContext('2d'), co = colors(), n = R.n, moving = false, i, q; if (w < 40) return false;
     if (fit(cv, w, h2)) { view = null; if (line) line.redo(); }
@@ -381,7 +383,7 @@ var ALIKE = (function () {
     var by = c === '' ? null : c === '*' ? null : c; dye = null; C.dye = c; if (c !== '') { var m = new Map(), val = []; for (var i = 0; i < R.n; i++) { var v = by === null ? map.nodes[i].group : (R.parts[i][by] || [])[0]; v = v || 'None'; val.push(v); m.set(v, (m.get(v) || 0) + 1); }
       var l = Array.from(m).sort(function (a, b) { return b[1] - a[1]; }).map(function (x) { return x[0]; }), party = l.every(function (x) { return PARTY[x.toLowerCase()] !== undefined; }), at; if (party) l.sort(function (a, b) { return PARTY[a.toLowerCase()] - PARTY[b.toLowerCase()]; }); at = new Map(l.map(function (x, k) { return [x, party ? PARTY[x.toLowerCase()] : Math.min(k, 7)]; }));
       dye = { of: Int32Array.from(val, function (v) { return at.get(v); }), key: l.slice(0, 8).map(function (x, k) { return [k === 7 && l.length > 8 ? 'Others' : cap1(x), at.get(x)]; }) }; }
-    if (line) line.redo(); mount(el.key, dye ? dye.key.map(function (k) { return h('span', null, [h('i', { style: { background: hue(k[1]) } }), k[0]]); }) : []); wake(0);
+    if (line) line.redo(); colors(); legend(); wake(0);
   }
   /* -1 for a Democrat, 1 for a Republican, 0 for anyone else: every picture puts them left and right */
   function wing(i) { if (!map.wing) map.wing = map.nodes.map(function (x) { var p = PARTY[String(x.group).toLowerCase()]; return p === 0 ? -1 : p === 4 ? 1 : 0; }); return map.wing[i]; }

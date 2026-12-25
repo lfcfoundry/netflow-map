@@ -8,6 +8,7 @@ Tested one browser at a time in Firefox 158.0, ungoogled-chromium 156.0.8078.79 
 
 ## December 25
 
+- Fixed (2026.12.25.0045): in dark mode the color key under the Alike pictures could show the light colors while the dots had the dark ones.
 - The map moves evenly now (2026.12.25.0007) when you press Fit, zoom with the wheel, let go of a drag, or turn the Alike network. Before, some steps were longer than others, which looked like stutter.
 - On screens faster than 60 FPS (2026.12.25.0007), zooming and sliding take the same time as on any other screen. Before, they ran faster there.
 - Line up the pattern (2026.12.25.0001) has a new look. The numbers wind around a dial, oldest at the center, and the middle says what one turn is. Once they line up, the hours, days or months stand around the edge.
