@@ -8,6 +8,9 @@ Tested one browser at a time in Firefox 158.0, ungoogled-chromium 156.0.8078.79 
 
 ## December 25
 
+- Export (2026.12.25.1501): under Advanced, type a target file size, such as 6 MB or 40 KB, and the GIF or video is made to fit at or under it.
+- In the Alike tab's view of all years (2026.12.25.1501), names no longer cover the year words.
+- The guided tours (2026.12.25.1501) show their words right above the moving picture.
 - In the Alike tab's Line up view (2026.12.25.1218), a picked or followed item leaves a pale ghost where it started, with the year, and a line shows the way it came.
 - In Firefox on a computer (2026.12.25.1218), the Alike pictures move more evenly, most of all in 3D.
 - Line up the pattern (2026.12.25.1111) no longer announces a pattern when numbers only bounce or sway by chance. Every real pattern in our tests is still found.

@@ -125,7 +125,8 @@ function LineUp(o) {
     /* the year, and how many are in the middle */
     var yr = D.layers[cur].name, head = phone ? 30 : 38; if (yr) text(yr, 10, 24, one, co.fg, '800 ' + head + FACE, 'left');
     var mid = Math.round(mix(G.mid[a][0], G.mid[b][0], f)), of = Math.round(mix(G.mid[a][1], G.mid[b][1], f)); middleNow = mid; if (D.percent) text(mid + ' of ' + of + (D.sides ? ' in the gray middle' : ' between 25% and 75%'), 11, head + 18, one, co.fg, '600 ' + small + FACE, 'left');
-    if (g > .3) { var jump = Math.max(1, Math.round(L / (phone ? 6 : 11))); for (l = 0; l < L; l++) if (l === L - 1 || l % jump === 0 && l < L - jump * .6) { var ql = view3(-.03, l, 0, w, h), qr = view3(1.03, l, 0, w, h), left = ql[0] < qr[0] ? ql : qr; word(D.layers[l].name, clamp(sx(left[0]), 18, w - 18), sy(left[1]) - 8, (g - .3) / .7, co.fg, '700 ' + (small - 1) + FACE); } }
+    var years = [];   /* where the year words of the view of all years stand: names keep off them */
+    if (g > .3) { var jump = Math.max(1, Math.round(L / (phone ? 6 : 11))); for (l = 0; l < L; l++) if (l === L - 1 || l % jump === 0 && l < L - jump * .6) { var ql = view3(-.03, l, 0, w, h), qr = view3(1.03, l, 0, w, h), left = ql[0] < qr[0] ? ql : qr; var yx = clamp(sx(left[0]), 18, w - 18), yy = sy(left[1]) - 8; word(D.layers[l].name, yx, yy, (g - .3) / .7, co.fg, '700 ' + (small - 1) + FACE); years.push([yx - 20, yy - 8, yx + 20, yy + 8]); } }
     /* names: whoever stands farthest from their own group, toward the other one; in the view of all years, only the picked one */
     var list = [], v = D.layers[cur].v, dots = [], M = G.mean[cur]; marks.forEach(function (m) { if (m[3] > .3) dots.push([m[0], m[1], m[2], m[4]]); });
     marks.forEach(function (m) {
@@ -133,7 +134,7 @@ function LineUp(o) {
       if (p) list.push({ id: i, x: m[0], y: m[1], r: m[2], p: p, text: o.name(i), ink: o.hue(o.tint(i)), big: p >= 1000, sides: m[0] < w * .55 ? [0, 2] : [1, 2], hold: goT === null || p >= 1000 || Math.abs(t - Math.round(t)) < .1, speed: 0, busy: 3, stay: p >= 1000 });
     });
     ghosts.forEach(function (p, z) { for (var n = 0; n < 6; n++) dots.push([p[0], p[1] - (n % 2 ? p[2] + 9 : 0), p[2], -2 - z]); });   /* other names count a ghost and its year as six dots, too many to cover; the picked ones may still pass */
-    list.sort(function (p, q) { return q.p - p.p; }); if (names.draw(c, list.slice(0, 40), { w: w, h: g > .5 ? h - 24 - G.low : G.floor + 4, dpr: s.dpr, now: s.now, phone: phone, fg: co.fg, bg: co.bg, cap: phone ? 6 : 12, dots: dots, keepOff: [[0, 0, phone ? 200 : 250, head + 28], [w - 110, 0, w, 46]] })) moving = true;
+    list.sort(function (p, q) { return q.p - p.p; }); if (names.draw(c, list.slice(0, 40), { w: w, h: g > .5 ? h - 24 - G.low : G.floor + 4, dpr: s.dpr, now: s.now, phone: phone, fg: co.fg, bg: co.bg, cap: phone ? 6 : 12, dots: dots, keepOff: [[0, 0, phone ? 200 : 250, head + 28], [w - 110, 0, w, 46]].concat(years) })) moving = true;
     c.globalAlpha = 1; return moving;
   }
   function lastYear(i) { for (var l = D.layers.length - 1; l >= 0; l--) if (D.layers[l].v[i] === D.layers[l].v[i]) return l; return -1; }

@@ -2,8 +2,8 @@
  * Netflow Map app, part 9b: animated GIF and the one-page HTML report (Export tab). Copyright (c) 2026 LFC Foundry. MIT License.
  * Pictures are drawn on the page, then filtered and written to the GIF in background workers (src/gif-worker.js); timing and filters are in src/gifx.js.
  */
-var GX_KEY = 'nfm-gif', GX = { opts: { size: 960, shape: '169', fps: 25, hold: 1.4, trans: 0.9, caption: true, key: true, theme: 'light', what: 'whole', ease: 'smooth', turns: 1, turnSec: 4, pause: 0, reverse: false, arc: 360, names: 'always', card: 'auto', small: 'small', keyPos: 'bl', legend: 'short', format: 'gif', filter: NFMGifFx.plainFilter() }, running: false, cancel: false, result: null, msg: '', prog: null, preview: null };
-(function () { try { var o = JSON.parse(LS.get(GX_KEY) || 'null'); if (o && typeof o === 'object') { var d = GX.opts; ['size', 'fps', 'hold', 'trans', 'turns', 'turnSec', 'pause', 'arc'].forEach(function (k) { if (typeof o[k] === 'number' && isFinite(o[k])) d[k] = o[k]; }); ['shape', 'theme', 'what', 'ease', 'names', 'card', 'small', 'keyPos', 'legend', 'format'].forEach(function (k) { if (typeof o[k] === 'string' && o[k].length < 20) d[k] = o[k]; }); ['caption', 'key', 'reverse'].forEach(function (k) { if (typeof o[k] === 'boolean') d[k] = o[k]; }); d.filter = NFMGifFx.cleanFilter(o.filter); if (!NFMGifFx.EASES[d.ease]) d.ease = 'smooth'; if (!NFMGifFx.NAMES[d.names]) d.names = 'always'; if (d.card !== 'off') d.card = 'auto'; if (!NFMGifFx.SIZES[d.small]) d.small = 'small'; if (['bl', 'br', 'tl', 'tr'].indexOf(d.keyPos) < 0) d.keyPos = 'bl'; if (d.format !== 'video') d.format = 'gif'; if (['short', 'full', 'off'].indexOf(d.legend) < 0) d.legend = 'short'; if (o.key === false && typeof o.legend !== 'string') d.legend = 'off'; d.fps = clamp(d.fps, 5, 30); d.turns = clamp(Math.round(d.turns), 1, 12); d.turnSec = clamp(d.turnSec, 1, 20); d.pause = clamp(d.pause, 0, 10); d.arc = clamp(d.arc, 10, 360); } } catch (e) { /* defaults */ } })();
+var GX_KEY = 'nfm-gif', GX = { opts: { size: 960, target: '', shape: '169', fps: 25, hold: 1.4, trans: 0.9, caption: true, key: true, theme: 'light', what: 'whole', ease: 'smooth', turns: 1, turnSec: 4, pause: 0, reverse: false, arc: 360, names: 'always', card: 'auto', small: 'small', keyPos: 'bl', legend: 'short', format: 'gif', filter: NFMGifFx.plainFilter() }, running: false, cancel: false, result: null, msg: '', prog: null, preview: null };
+(function () { try { var o = JSON.parse(LS.get(GX_KEY) || 'null'); if (o && typeof o === 'object') { var d = GX.opts; if (typeof o.target === 'string') d.target = o.target.slice(0, 20); ['size', 'fps', 'hold', 'trans', 'turns', 'turnSec', 'pause', 'arc'].forEach(function (k) { if (typeof o[k] === 'number' && isFinite(o[k])) d[k] = o[k]; }); ['shape', 'theme', 'what', 'ease', 'names', 'card', 'small', 'keyPos', 'legend', 'format'].forEach(function (k) { if (typeof o[k] === 'string' && o[k].length < 20) d[k] = o[k]; }); ['caption', 'key', 'reverse'].forEach(function (k) { if (typeof o[k] === 'boolean') d[k] = o[k]; }); d.filter = NFMGifFx.cleanFilter(o.filter); if (!NFMGifFx.EASES[d.ease]) d.ease = 'smooth'; if (!NFMGifFx.NAMES[d.names]) d.names = 'always'; if (d.card !== 'off') d.card = 'auto'; if (!NFMGifFx.SIZES[d.small]) d.small = 'small'; if (['bl', 'br', 'tl', 'tr'].indexOf(d.keyPos) < 0) d.keyPos = 'bl'; if (d.format !== 'video') d.format = 'gif'; if (['short', 'full', 'off'].indexOf(d.legend) < 0) d.legend = 'short'; if (o.key === false && typeof o.legend !== 'string') d.legend = 'off'; d.fps = clamp(d.fps, 5, 30); d.turns = clamp(Math.round(d.turns), 1, 12); d.turnSec = clamp(d.turnSec, 1, 20); d.pause = clamp(d.pause, 0, 10); d.arc = clamp(d.arc, 10, 360); } } catch (e) { /* defaults */ } })();
 NFMGifFx.initWasm();   /* compile early, so the one-picture preview on the page has it too */
 /** Gives other tasks a turn without the 4 ms wait that nested setTimeout(0) calls get; every ~80 ms it takes a real timer turn so the progress text can paint. */
 var gifGive = (function () {
@@ -19,10 +19,10 @@ var saveGx = function () { LS.set(GX_KEY, JSON.stringify(GX.opts)); };
 HOOKS.graph.push(function () { if (GX.result && GX.result.url) { try { URL.revokeObjectURL(GX.result.url); } catch (e) { /* gone */ } } GX.result = null; GX.msg = ''; });
 function gifMode() { return hasStates() ? 'states' : (S.L && S.L.is3d ? 'spin' : ''); }
 function gifSize(o, uw, uh) {
-  var W = o.size, H;
+  var W = o.size, H, low = o.target ? 24 : 240;
   if (o.what === 'screen') H = Math.round(W * S.stageH / Math.max(1, S.stageW));
   else if (o.shape === '169') H = Math.round(W * 9 / 16); else if (o.shape === '43') H = Math.round(W * 3 / 4); else if (o.shape === 'sq') H = W; else H = Math.round(W * clamp(uh / Math.max(1, uw), 0.4, 1.4));
-  return [W - (W % 2), Math.max(240, H - (H % 2))];
+  return [W - (W % 2), Math.max(low, H - (H % 2))];
 }
 /** What to draw, in order: { L (or make()), caption, ms (time shown), names (0..1), key (a main picture, used for the palette), cam }. */
 function gifPlan(o, frames) {
@@ -80,6 +80,87 @@ function gifPool(n) {
   return pool;
 }
 function gifWorkerCount() { return window.NFM_GIF_WORKERS > 0 ? window.NFM_GIF_WORKERS : clamp((navigator.hardwareConcurrency || 2) - 1, 1, 5); }
+/* ---- Target file size (advanced): real tries, measured, until the file is at or under the number the person typed. ---- */
+/** "6 MB", "6 kb", "1.5M", "1,500 KB" -> bytes (1 KB = 1000 bytes, so the file fits either way of counting); 0 when it is not a size. The unit is needed: "6" alone could mean anything. */
+function gifBytes(text) {
+  var m = /^\s*(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d*[.,]?\d+)\s*([kmg])(?:i?b|bytes?)?\s*$/i.exec(String(text || '')) || /^\s*(\d{1,3}(?:,\d{3})+|\d+)()\s*b(?:ytes?)?\s*$/i.exec(String(text || ''));
+  return m ? Math.floor(parseFloat(/,\d{3}(?!\d)/.test(m[1]) ? m[1].replace(/,/g, '') : m[1].replace(',', '.')) * ({ k: 1e3, m: 1e6, g: 1e9 }[(m[2] || '').toLowerCase()] || 1)) : 0;
+}
+function gifSays(b) { return b >= 1e6 ? +(b / 1e6).toFixed(b < 1e7 ? 2 : 1) + ' MB' : b >= 1e3 ? +(b / 1e3).toFixed(b < 1e4 ? 1 : 0) + ' KB' : b + ' bytes'; }
+/** What the field was understood as, shown under it while typing. */
+function gifHint(text) { var b = gifBytes(text); return !String(text || '').trim() ? 'Empty: your settings above are used as they are.' : b ? 'The file will be ' + gifSays(b) + ' or less.' : 'That is not a size yet. Write a number and KB or MB, like 6 MB.'; }
+/** From richest to simplest: [size against the chosen width, colors, color tolerance, FPS divided by]. The frame rate gives way last. */
+function gifRungs(maxScale) {
+  var out = [], s;
+  for (s = maxScale; s > 1.05; s /= 1.18) out.push([s, 255, 0, 1]);
+  return out.concat([[1, 255, 0, 1], [1, 255, 6, 1], [0.85, 255, 6, 1], [0.72, 255, 8, 1], [0.6, 255, 10, 1], [0.5, 128, 12, 1], [0.42, 128, 14, 1],
+    [0.35, 64, 16, 1], [0.3, 64, 18, 1], [0.3, 48, 20, 2], [0.24, 32, 22, 2], [0.2, 32, 26, 3], [0.16, 16, 30, 4], [0.13, 16, 34, 6], [0.1, 8, 40, 8], [0.07, 8, 48, 16], [0.05, 4, 64, 32]]);
+}
+async function gifFit(o, progress, stop) {
+  var target = gifBytes(o.target), maxS = Math.min(3, Math.max(1, 2560 / o.size)), tries = 0, t0 = performance.now(), best = null, smallest = null;
+  var opts = function (s, div) {
+    var w = Math.max(64, Math.round(o.size * s / 2) * 2), c = Object.assign({}, o, { size: w, fps: Math.max(1, o.fps / div) });
+    if (w < 320) { c.legend = 'off'; c.caption = false; c.names = 'never'; }   /* words this small cannot be read and cost bytes */
+    return c;
+  };
+  var run = async function (c) {
+    tries++;
+    var r = await makeGif(c, function (d, t, text) { progress(d, t, 'Try ' + tries + ': ' + text); }, stop);
+    if (!smallest || r.bytes.length < smallest.bytes.length) smallest = r;
+    if (r.bytes.length <= target && (!best || r.bytes.length > best.bytes.length)) best = r;
+    return r;
+  };
+  var video = o.format === 'video', r;
+  if (video) {
+    var s = 1, div = 1, rate = 0, c = opts(s, div);
+    c.bitrate = 2e6; r = await run(c);
+    if (r.video) {
+      rate = target * 8 / r.sec;
+      s = Math.min(maxS, Math.max(64 / o.size, Math.sqrt(rate / (o.fps * 0.12) / (r.w * r.h))));
+      var bitrate = rate * 0.9, last = null;
+      while (tries < 8) {
+        c = opts(s, div); c.bitrate = Math.max(1000, bitrate);
+        /* a video maker may refuse a very large picture or a very high rate: keep the best try so far, or ask for less */
+        try { r = await run(c); } catch (e) { if (stop() || !/ncod|onfig|upport/.test(e.message)) throw e; if (best) break; bitrate *= 0.4; s = Math.max(64 / o.size, s * 0.7); continue; }
+        var size = r.bytes.length, ratio = target * 0.94 / size;
+        if (size <= target && size >= target * 0.85) break;
+        var deaf = last && Math.abs(Math.log(size / last.size)) < 0.4 * Math.abs(Math.log(bitrate / last.bitrate));
+        if (deaf && size <= target && s >= maxS - 0.001) break;   /* the largest picture, and a higher rate adds nothing */
+        last = { size: size, bitrate: bitrate };
+        bitrate = Math.max(1000, bitrate * Math.min(4, Math.max(0.2, ratio)));
+        var per = bitrate / (o.fps * r.w * r.h);
+        if (deaf || per < 0.04 || per > 0.3) {
+          var was = s; s = Math.min(maxS, Math.max(64 / o.size, s * Math.pow(Math.min(4, Math.max(0.2, ratio)), deaf ? 0.6 : 0.35)));
+          if (ratio < 1 && Math.abs(s - was) < 0.001) div = Math.min(div * 2, 32);
+        }
+      }
+    } else video = false;   /* this browser cannot make video: fit a GIF instead */
+  }
+  if (!video) {
+    var R = gifRungs(maxS), lo = -1, hi = R.length, at = R.findIndex(function (x) { return x[0] === 1; }), over = null;
+    var guess = function (x) { return Math.pow(x[0], 1.5) * Math.pow(Math.log(x[1]) / Math.log(255), 1.3) / Math.pow(x[3], 0.6) / (1 + x[2] / 40); };
+    var one = function (x) { var c = opts(x[0], x[3]); c.format = 'gif'; c.cut = ['', x[1], x[2]]; return run(c); };
+    best = null; smallest = null;
+    while (hi - lo > 1) {
+      r = await one(R[at]);
+      if (r.bytes.length <= target) hi = at; else { lo = at; over = r; }
+      if (best && best.bytes.length >= target * 0.88) break;
+      var want = guess(R[at]) * target / r.bytes.length;
+      for (at = lo + 1; at < hi - 1 && guess(R[at]) > want; at++);
+    }
+    for (var n = 0; n < 2 && best && over && best.bytes.length < target * 0.88 && over.w - best.w > 8; n++) {
+      var part = Math.min(0.85, Math.max(0.15, (Math.log(target * 0.95) - Math.log(best.bytes.length)) / (Math.log(over.bytes.length) - Math.log(best.bytes.length))));
+      r = await one([best.w * Math.pow(over.w / best.w, part) / o.size, R[hi][1], R[hi][2], R[hi][3]]);
+      if (r.bytes.length > target) over = r;
+    }
+  }
+  var out = best || smallest;
+  out.ms = performance.now() - t0; out.target = target;
+  out.note = !best ? 'Your target is too small for this animation, so this is the smallest it can be made.'
+    : out.bytes.length < target * 0.6 ? 'This is already about as sharp as it gets; a bigger file would add little.'
+      : out.w < o.size * 0.4 ? 'The picture was made small to fit your target.' : '';
+  return out;
+}
 /** Makes the GIF. Resolves to { bytes, w, h, frames, ms, workers }. progress(done, total, text); stop() returns true to cancel. */
 /** Drawing workers: the pictures of a 3D turn of a big map are drawn in background workers (src/draw-worker.js) while the page keeps its own work. Returns what the workers need,
  *  or null when the pictures are drawn here (preview, states, sankey, per-item text, short animations, small maps, fewer than 4 cores, no workers). o.drawWorkers true/false forces it (tests). */
@@ -186,7 +267,7 @@ function makeGif(o, progress, stop) {
       var run = async function () {   /* run.video: 'mp4' or 'webm' when the result is a video */
         var vfmt = null; vw = null;
         if (o.format === 'video') { var sup = await NFMVideo.support(W, H, o.fps); vfmt = sup.mp4 ? 'mp4' : sup.webm ? 'webm' : null; }   /* MP4 where the browser can make it, else WebM, else the GIF below */
-        if (vfmt) { var bpp = { best: 0.2, small: 0.1, smallest: 0.05 }[o.small] || 0.1; vw = NFMVideo.createWriter({ w: W, h: H, fps: o.fps, format: vfmt, bitsPerPixel: bpp }); }
+        if (vfmt) { var bpp = { best: 0.2, small: 0.1, smallest: 0.05 }[o.small] || 0.1; vw = NFMVideo.createWriter({ w: W, h: H, fps: o.fps, format: vfmt, bitsPerPixel: bpp, bitrate: o.bitrate }); }
         else pool.ws[0].postMessage({ t: 'init', w: W, h: H });
         if (djob) { dpool = gifDrawPool(djob); if (dpool) { try { await dpool.ready(); } catch (e) { dpool.close(); dpool = null; } } }   /* if the workers cannot start, the pictures are drawn here as before */
         run.drawWorkers = dpool ? dpool.n : 0; run.dpool = dpool;
@@ -198,7 +279,7 @@ function makeGif(o, progress, stop) {
           if (stop()) throw new Error('canceled'); if (failed) throw failed;
           kb = await filterBuf(await renderPic(keys[ki])); cache.set(keys[ki], kb); shots.push(kb.slice(0)); done++; await tick('Looking at the colors…');
         }
-        var sz = NFMGifFx.SIZES[o.small] || NFMGifFx.SIZES.small; if (!vw) await ask(0, { t: 'palette', bufs: shots, colors: sz[1], tol: sz[2] }, shots, 'ready'); shots = null;
+        var sz = o.cut || NFMGifFx.SIZES[o.small] || NFMGifFx.SIZES.small; if (!vw) await ask(0, { t: 'palette', bufs: shots, colors: sz[1], tol: sz[2] }, shots, 'ready'); shots = null;
         /* pass 2: every picture in order, drawn here, filtered by the workers in turn, written by worker 0 */
         var ahead = [], next = 0, sent = 0, window_ = dpool ? Math.max(pool.n + 1, dpool.n * 2) : pool.n + 1, encP = [];
         while (sent < plan.length) {
@@ -218,7 +299,7 @@ function makeGif(o, progress, stop) {
         var fin = await ask(0, { t: 'finish' }, [], 'done');
         return new Uint8Array(fin.bytes);
       };
-      return run().then(function (bytes) { finish(); return { bytes: bytes, w: W, h: H, frames: plan.length, ms: performance.now() - t0, mode: mode, video: run.video || '', poster: run.poster || '', asked: o.format, workers: pool.n, inline: pool.inline, card: pool.card >= 0, drawWorkers: run.drawWorkers || 0, drawStats: run.dpool ? { readyMs: Math.round(run.dpool.readyMs), avgWorkerMs: run.dpool.drawn ? Math.round(run.dpool.drawMs / run.dpool.drawn) : 0, avgPageMs: run.dpool.mainN ? Math.round(run.dpool.mainMs / run.dpool.mainN) : 0 } : null }; }, function (err) { if (vw) vw.cancel(); finish(); throw err; });
+      return run().then(function (bytes) { finish(); return { bytes: bytes, w: W, h: H, sec: plan.reduce(function (t, p) { return t + p.ms; }, 0) / 1000, frames: plan.length, ms: performance.now() - t0, mode: mode, video: run.video || '', poster: run.poster || '', asked: o.format, workers: pool.n, inline: pool.inline, card: pool.card >= 0, drawWorkers: run.drawWorkers || 0, drawStats: run.dpool ? { readyMs: Math.round(run.dpool.readyMs), avgWorkerMs: run.dpool.drawn ? Math.round(run.dpool.drawMs / run.dpool.drawn) : 0, avgPageMs: run.dpool.mainN ? Math.round(run.dpool.mainMs / run.dpool.mainN) : 0 } : null }; }, function (err) { if (vw) vw.cancel(); finish(); throw err; });
     });
   });
 }
@@ -294,6 +375,8 @@ function gifCard() {
     field('Legend', select([['short', 'Short (top groups, then "+ N more")'], ['full', 'Full (every group listed)'], ['off', 'Off']], o.legend, chg('legend')), 'A map with many groups gets a long legend; Short keeps it small and readable.'),
     field('Where the legend goes', select([['bl', 'Bottom left'], ['br', 'Bottom right'], ['tl', 'Top left'], ['tr', 'Top right']], o.keyPos, chg('keyPos')))]));
   if (mode === 'states') card.appendChild(h('div', { class: 'row' }, [check('Show the state name', o.caption, chg('caption'))]));
+  card.appendChild(acc('Advanced', [field('Target file size', h('input', { id: 'gif-target', type: 'text', value: o.target || '', placeholder: 'for example 6 MB or 200 KB', 'aria-describedby': 'gif-hint', oninput: function (e) { o.target = e.target.value; saveGx(); document.getElementById('gif-hint').textContent = gifHint(o.target); } }),
+    'Leave empty for your settings above. With a size, the picture size, colors and, last of all, smoothness are chosen to fit at or under it. It tries a few times, so it takes longer.'), h('p', { id: 'gif-hint', class: 'small', style: { margin: 0 }, 'aria-live': 'polite' }, gifHint(o.target))], !!o.target));
   var prog = h('div', { id: 'gif-prog', 'aria-live': 'polite' });
   var go = h('button', { class: 'primary', id: 'gif-go', onclick: runGif, disabled: GX.running }, GX.result ? 'Make it again' : 'Make the GIF'), cancel = h('button', { id: 'gif-cancel', hidden: !GX.running, onclick: function () { GX.cancel = true; } }, 'Cancel');
   card.appendChild(h('div', { class: 'row' }, [go, cancel]));
@@ -310,13 +393,14 @@ function gifResultKids() {
   if (GX.msg && !GX.running) return [h('p', { class: 'muted' }, GX.msg)];
   var r = GX.result; if (!r) return [];
   var vid = r.video, mime = vid === 'mp4' ? 'video/mp4' : vid === 'webm' ? 'video/webm' : 'image/gif', ext = vid ? '.' + vid : '.gif';
-  var kb = Math.round(r.bytes.length / 1024), size = kb > 1500 ? (kb / 1024).toFixed(1) + ' MB' : kb + ' KB';
-  return [h('p', { class: 'muted small', style: { margin: '6px 0 2px' } }, plural(r.frames, 'picture') + ', ' + r.w + ' × ' + r.h + ', ' + size + ', made in ' + (r.ms / 1000).toFixed(1) + ' seconds.' + (r.card ? ' The looks were done by the graphics card.' : '') + (vid ? ' ' + vid.toUpperCase() + ' video.' : r.asked === 'video' ? ' This browser cannot make video, so this is a GIF.' : '') + (kb > 8000 ? ' That is large for a slide. Try a smaller width or a lower FPS.' : '')),
+  var kb = Math.round(r.bytes.length / 1024), size = r.target ? gifSays(r.bytes.length) : kb > 1500 ? (kb / 1024).toFixed(1) + ' MB' : kb + ' KB';
+  return [h('p', { class: 'muted small', style: { margin: '6px 0 2px' } }, plural(r.frames, 'picture') + ', ' + r.w + ' × ' + r.h + ', ' + size + ', made in ' + (r.ms / 1000).toFixed(1) + ' seconds.' + (r.note ? ' ' + r.note : '') + (r.card ? ' The looks were done by the graphics card.' : '') + (vid ? ' ' + vid.toUpperCase() + ' video.' : r.asked === 'video' ? ' This browser cannot make video, so this is a GIF.' : '') + (kb > 8000 && !r.target ? ' That is large for a slide. Try a smaller width or a lower FPS.' : '')),
     vid ? h('video', { src: r.url, poster: r.poster, controls: true, loop: true, muted: true, playsinline: true, preload: 'metadata', 'aria-label': 'Preview of the animation', style: { maxWidth: '100%', borderRadius: '8px', border: '1px solid var(--line)' } }) : h('img', { src: r.url, alt: 'Preview of the animation', style: { maxWidth: '100%', borderRadius: '8px', border: '1px solid var(--line)' } }),
     h('div', { class: 'row' }, [h('button', { class: 'primary', onclick: function () { download(fname(ext), new Blob([r.bytes], { type: mime }), mime); } }, vid ? 'Save the video' : 'Save the GIF'), h('button', { onclick: function () { download(fname('-report.html'), reportHtml(r), 'text/html'); } }, 'Save as a web page (HTML report)')])];
 }
 function runGif() {
   if (GX.running) return;
+  if (GX.opts.target.trim() && !gifBytes(GX.opts.target)) { var t = $('gif-target'); t.closest('details').open = true; t.focus(); return; }   /* the line under the field says what is wrong */
   GX.running = true; GX.cancel = false; GX.msg = ''; var box = $('gif-card'), prog = $('gif-prog'), gv = S.gver;
   if (GX.result && GX.result.url) { try { URL.revokeObjectURL(GX.result.url); } catch (e) { /* gone */ } } GX.result = null;
   $('gif-go').disabled = true; $('gif-cancel').hidden = false; mount($('gif-out'), []);
@@ -325,7 +409,7 @@ function runGif() {
   var changed = function () { return gv !== S.gver; };
   ensureMap().then(function () {
     if (changed()) throw new Error('changed');
-    return makeGif(Object.assign({}, GX.opts), function (d, t, text) { bar.max = Math.max(1, t); bar.value = d; txt.textContent = text; }, function () { return GX.cancel; });
+    return (gifBytes(GX.opts.target) ? gifFit : makeGif)(Object.assign({}, GX.opts, { target: gifBytes(GX.opts.target) ? GX.opts.target : '' }), function (d, t, text) { bar.max = Math.max(1, t); bar.value = d; txt.textContent = text; }, function () { return GX.cancel; });
   }).then(function (res) {
     if (changed()) throw new Error('changed');
     res.url = URL.createObjectURL(new Blob([res.bytes], { type: res.video === 'mp4' ? 'video/mp4' : res.video === 'webm' ? 'video/webm' : 'image/gif' })); GX.result = res;
