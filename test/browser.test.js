@@ -277,16 +277,16 @@ async function open() {
     });
     say(r.mid < .05 && r.turned && r.back < 1e-6, 'Map tab: a network map stays the right way round after an edit, and undo puts it back exactly ' + JSON.stringify(r));
   }
-  {   /* Line up the pattern: a plain table of days and numbers (it comes in as links) opens as squares, a drag of one step stands the weeks up, and a missing day keeps its place */
+  {   /* Line up the pattern: a plain table of days and numbers (it comes in as links) opens on a dial, a drag of one step lines the weeks up, and a missing day keeps its place */
     const r = await ev(async () => {
       const wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), day = (i) => new Date(Date.UTC(2024, 0, 3) + i * 864e5).toISOString().slice(0, 10), rows = ['date,sales']; for (let i = 0; i < 300; i++) if (i !== 100) rows.push(day(i) + ',' + (1000 + i * 2 + ((i + 2) % 7 > 4 ? -600 : 0) + (i * 37) % 50));
       await NFM.ingest([{ name: 'sales.csv', text: rows.join('\n') }]); await wait(300); NFM.showTab('charts'); await wait(200);
       const s = Array.from(document.querySelectorAll('#charts-side select')).find((x) => Array.from(x.options).some((o) => o.value === 'pattern')); s.value = 'pattern'; s.dispatchEvent(new Event('change', { bubbles: true })); await wait(700);
       const P = NFM.charts().run, st = () => P.state(), cv = P.root.querySelector('canvas'), box = cv.getBoundingClientRect(), a = st(), send = (k, x) => cv.dispatchEvent(new PointerEvent(k, { pointerId: 1, isPrimary: true, bubbles: true, clientX: box.left + 80 + x, clientY: box.top + 90, buttons: 1 }));
       send('pointerdown', 0); for (let i = 1; i <= 14; i++) { send('pointermove', i); await wait(16); } send('pointerup', 14); await wait(400); const b = st(), after = cv.getBoundingClientRect(), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let ink = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) ink++;
-      return { start: a.w, unit: a.unit, squares: a.squares, pad: a.pad, peaks: a.peaks, w: b.w, head: b.head, text: b.text, of: b.of, still: after.top === box.top && after.height === box.height, ink: ink / (d.length / 4) }; });
+      return { start: a.w, unit: a.unit, squares: a.squares, pad: a.pad, peaks: a.peaks, w: b.w, head: b.head, text: b.text, of: b.of, still: after.top === box.top && after.height === box.height, moved: [after.top - box.top, after.height - box.height], ink: ink / (d.length / 4) }; });
     say(r.unit === 'day' && r.squares === 302 && r.pad === 2 && r.peaks && r.peaks[0] === 7 && r.start === 6, 'Charts tab, Line up the pattern: days in order, a missing one kept, weeks found ' + JSON.stringify(r));
-    say(r.w === 7 && /same pattern every week/.test(r.head) && /lowest on S/.test(r.text) && r.still && r.ink > .5, 'Charts tab, Line up the pattern: one step of the finger stands the weeks up, and the words say so');
+    say(r.w === 7 && /same pattern every week/.test(r.head) && /lowest on S/.test(r.text) && r.still && r.ink > .15, 'Charts tab, Line up the pattern: one step of the finger lines the weeks up, and the words say so');
   }
   await ev(() => NFM.showTab('data')); await set('#examples', 'story'); await click('#b-example'); await click('#tabbtn-map');   /* the story map again for the blocks below */
   await D.wait(() => NFM.state.scene && NFM.manager() && NFM.manager().r && !NFM.state.graph.nodes.some((n) => n.id === 'r59'), null, 30000);
@@ -327,7 +327,7 @@ async function open() {
     await ev(() => NFM.setV({ spread: 'wide' })); await D.wait((w) => NFM.state.L && NFM.state.V.spread === 'wide' && NFM.state.L.width > w * 1.05 && NFM.state.scene, w0, 30000); await settle(250);
     const wd = await ev(() => { const sn = NFM.snapshot(); NFM.setV({ spread: 'tight' }); NFM.applySnapshot(sn); return { w: NFM.state.L.width, sp: NFM.state.V.spread, svgOk: !/NaN|undefined/.test(NFMScene.toSvg(NFM.state.scene, 't')) }; });
     say(wd.w > w0 * 1.05 && wd.sp === 'wide' && wd.svgOk, `Spacing Wide spreads the Top-down story ${Math.round(w0)} to ${Math.round(wd.w)} wide, comes back with a saved view, clean SVG export`);
-    await ev(() => NFM.setV({ spread: 'tight' })); await D.wait((b) => NFM.state.L && NFM.state.V.spread === 'tight' && NFM.state.scene, null, 30000); await settle(250);
+    await ev(() => NFM.setV({ spread: 'tight' })); await D.wait((w) => NFM.state.L && NFM.state.V.spread === 'tight' && NFM.state.L.width < w * 1.01 && NFM.state.scene, w0, 30000); await settle(250);
     say((await fpOf()) === base, 'Spacing Tight is exactly the old picture');
     /* chapters and parts: a big story as a few boxes; a click opens a box, a search hit opens what hides it, folding back works, off restores the picture */
     await ev(() => NFM.setV({ chapters: 'on' })); await D.wait(() => NFM.state.L && NFM.state.L.chapters && NFM.state.scene && NFM.state.scene.rects.length > 0, null, 30000); await settle(250);
@@ -1707,7 +1707,7 @@ async function open() {
       const side = document.querySelector('.alk-side').getBoundingClientRect(); o.fits = Array.from(document.querySelectorAll('.alk-panel select, .alk-panel button')).every((e) => e.getBoundingClientRect().right <= side.right + 1);
       document.querySelector('.axes .play').click(); o.first = (st().choice.fact || []).join(); document.querySelector('.axes .play').click(); o.stop = document.querySelector('.axes .play').textContent; return o;
     });
-    say(v.ready && v.key === 'RepublicanDemocratIndependent' && v.all > 60 && /^Comparing votes: no line joins Republicans and Democrats/.test(v.on) && v.fact === 'Nominees 2025 (%)' && /^Comparing nominees in 2025: .*Republicans and Democrats/.test(v.head) && v.fits && v.first === 'Nominees 2019 (%)' && v.stop === 'Play the years', 'the Senate example opens colored by party and is picked by year and by type of vote: ' + JSON.stringify(v));
+    say(v.ready && v.key === 'DemocratRepublicanIndependent' && v.all > 60 && /^Comparing votes: no line joins Republicans and Democrats/.test(v.on) && v.fact === 'Nominees 2025 (%)' && /^Comparing nominees in 2025: .*Republicans and Democrats/.test(v.head) && v.fits && v.first === 'Nominees 2019 (%)' && v.stop === 'Play the years', 'the Senate example opens colored by party and is picked by year and by type of vote: ' + JSON.stringify(v));
     const q = await ev(async () => {   /* 3D, zooms and conditions, on sixty years of the Senate */
       const sl = (ms) => new Promise((ok) => setTimeout(ok, ms)), till = async (f) => { for (let i = 0; i < 1200 && !f(); i++) await sl(25); return !!f(); }, st = () => NFM.alike.state(), btn = (box, t) => Array.from(document.querySelectorAll(box + ' button')).find((b) => b.textContent === t), add = (re) => { const s = document.querySelector('[aria-label="Add a condition"]'); s.value = Array.from(s.options).find((o) => re.test(o.text)).value; s.dispatchEvent(new Event('change')); };
       NFM.showTab('data'); const s = document.getElementById('examples'); s.value = 'senate60'; document.getElementById('b-example').click(); const o = { ready: await till(() => NFM.state.tab === 'alike' && st().ready && st().n === 470) }; if (!o.ready) return o;

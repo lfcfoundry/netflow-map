@@ -4,7 +4,7 @@
 var CHT = { r: null, rP: null, scene: null, view: null, key: '' };
 var CHART_DEFAULT = { rows: 'nodes', rowsPicked: false, type: 'bar', x: '', y: '', color: '', size: '', agg: 'sum', stack: 'stack', horizontal: false, sort: 'value', show: 'auto', smooth: 0, index: false, bins: 0, cols: [], px: '', py: '', ps: '', pt: '', pi: '', fv: '', ft: '', fw: 0 };
 /** The module's chart types, and the two drawn here. */
-function chartTypes() { return NetflowPlot.TYPES.concat([['path', 'Drag through time', 'Each dot is an item, placed by two numbers. Drag one along its own path and every dot moves through the years.'], ['pattern', 'Line up the pattern', 'Every number is a colored square, in order. Drag to change how many fit in a row; when that matches a pattern that repeats, the stripes stand up.']]); }
+function chartTypes() { return NetflowPlot.TYPES.concat([['path', 'Drag through time', 'Each dot is an item, placed by two numbers. Drag one along its own path and every dot moves through the years.'], ['pattern', 'Line up the pattern', 'Your numbers in order, winding around a dial. Drag to change how many fit in one turn; when that matches a pattern that repeats, the colors line up.']]); }
 function chartSpec() { var c = S.V.chart; if (!c || typeof c !== 'object') c = S.V.chart = Object.assign({}, CHART_DEFAULT); if (c.type === 'pie') c.type = 'donut';   /* pie is no longer offered: older saves open as a donut */ Object.keys(CHART_DEFAULT).forEach(function (k) { if (c[k] === undefined) c[k] = Array.isArray(CHART_DEFAULT[k]) ? [] : CHART_DEFAULT[k]; }); return c; }
 /** The columns of items or links with what kind each is (built-in ones first). */
 function chartCols(rows) {
@@ -160,7 +160,7 @@ function runSide(c, kids) {
 function drawRun(host, c) {
   runFill(c); var key = [S.gver, c.rows, c.fv, c.ft, c.agg === 'mean'].join('|'), d = CHT.runGot && CHT.runGot.key === key ? CHT.runGot.d : runData(c); CHT.runGot = { key: key, d: d }; if (!CHT.run) CHT.run = LineUpRuns(host.parentNode, function (w) { chartSpec().fw = Math.round(w); saveView(); });
   if (!CHT.noRun) host.parentNode.appendChild(CHT.noRun = h('div', { class: 'pth none' }, [h('h3', null, 'This chart needs a column of numbers'), h('p', null, 'At least 12 rows, best with a date or time for each: sales by day, visits by hour, rain by month.'), h('button', { class: 'primary', onclick: function () { $('examples').value = 'bikes'; $('b-example').click(); } }, 'Open an example: bikes by the hour')]));
-  if (CHT.path) { CHT.path.root.hidden = true; CHT.none.hidden = true; } if (!d) offerRows(CHT.noRun); CHT.run.root.hidden = !d; CHT.noRun.hidden = !!d; if (d) CHT.run.data(d, key, c.fw); var note = $('charts-note'); if (note) note.textContent = d ? nfmt(d.v.length) + ' squares.' : '';
+  if (CHT.path) { CHT.path.root.hidden = true; CHT.none.hidden = true; } if (!d) offerRows(CHT.noRun); CHT.run.root.hidden = !d; CHT.noRun.hidden = !!d; if (d) CHT.run.data(d, key, c.fw); var note = $('charts-note'); if (note) note.textContent = d ? nfmt(d.v.length) + ' numbers in order.' : '';
 }
 function chartSize() { var st = $('charts-stage'); return st ? [Math.max(200, st.clientWidth), Math.max(200, st.clientHeight)] : [900, 560]; }
 function drawChart(rebuild) {
