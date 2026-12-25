@@ -72,4 +72,14 @@ console.log(bad ? bad + ' FAILED' : 'sim: all passed'); // 4. fewer than 4,001 t
   }
   ok(allSame, 'the sparse per-end bookkeeping gives exactly the same results as the dense one (4 graphs, ' + ends + ' ends counted)');
 }
+{   // 5. a link weight of 0 means nobody goes that way; a missing weight counts as 1
+  const mk = (es) => { const ids = [...new Set(es.flatMap((e) => [e[0], e[1]]))]; return E.prepare({ nodes: ids.map((id) => ({ id, label: id, valence: '' })), edges: es.map((e) => ({ from: e[0], to: e[1], weight: e[2] })), start: 'a' }, { weights: true }); };
+  const odds = (P0, rule) => { const x = S.exactEndpoints(P0, { rule: 'weights', weights: P0.w }), o = {}; x.ends.forEach((v, k) => { o[P0.nodes[v].id] = x.p[k]; }); const sm = S.create(P0, { seed: 3, trials: 20000, rule: rule || 'weights', weights: P0.w, stepCap: 400 }); sm.run(1e9, 1e9); const cnt = {}; sm.ends.forEach((v, k) => { cnt[P0.nodes[v].id] = sm.epCount[k] / 20000; }); return { x: o, sim: cnt, stuck: sm.stuck / 20000 }; };
+  const a = odds(mk([['a', 'b', 0], ['a', 'c', 3], ['a', 'd', 1]])); ok(a.x.b === 0 && a.sim.b === 0 && Math.abs(a.x.c - .75) < 1e-12 && Math.abs(a.sim.c - .75) < .02, 'a link of weight 0 is never taken, by the exact odds and by the walkers');
+  const b = odds(mk([['a', 'b', null], ['a', 'c', undefined], ['a', 'd', '']])); ok(['b', 'c', 'd'].every((k) => Math.abs(b.x[k] - 1 / 3) < 1e-12 && Math.abs(b.sim[k] - 1 / 3) < .02), 'a missing weight still counts as 1');
+  const c = odds(mk([['a', 'b', 0], ['a', 'c', 0]])); ok(c.x.b === 0 && c.x.c === 0 && c.sim.b === 0 && c.sim.c === 0 && c.stuck === 1, 'when every way on has weight 0 nobody goes on');
+  const cu = odds(mk([['a', 'b', 0], ['a', 'a2', 1], ['a2', 'a', 1], ['a2', 'c', 1]]), 'curious'); ok(cu.sim.b === 0 && Math.abs(cu.sim.c - 1) < 1e-9, 'walkers who like new places do not take a link of weight 0 either');
+  const es = []; for (let i = 0; i < 30; i++) for (const d of [1, 2, 3, 7]) es.push([i ? 'n' + i : 'a', (i + d) % 30 ? 'n' + (i + d) % 30 : 'a', d === 1 ? 1 : 0]); es.push(['n9', 'end', .5]);
+  const t = Date.now(), l = odds(mk(es)); ok(Math.abs(l.x.end - 1) < 1e-6 && Date.now() - t < 5000, 'a loop with links of weight 0 is worked out without freezing');
+}
 process.exit(bad ? 1 : 0);

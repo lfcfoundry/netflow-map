@@ -1551,7 +1551,7 @@ async function open() {
       NFM.setGraph(NFMImport.sanitizeGraph({ name: 'SafeOne', nodes: [{ id: 'S1' }, { id: 'S2' }], edges: [{ from: 'S1', to: 'S2' }] }));
       NFM.setV({ hulls: true }, 'none');
       const out = {}, t0 = performance.now(); let m = null;
-      while (performance.now() - t0 < 5000) { m = await NFM.safe.read('nfm-graph'); if (m && m.text.indexOf('SafeOne') >= 0 && localStorage.getItem(vk)) break; await wait(40); }
+      while (performance.now() - t0 < 5000) { m = await NFM.safe.read('nfm-graph'); if (m && m.text && m.text.indexOf('SafeOne') >= 0 && localStorage.getItem(vk)) break; await wait(40); }
       await wait(100);
       const mark = JSON.parse(localStorage.getItem('nfm-graph-at') || 'null');
       out.mapInDb = !!m && m.text.indexOf('SafeOne') >= 0; out.noMapText = localStorage.getItem('nfm-graph') === null; out.marker = !!mark && !!m && mark.seq === m.seq && mark.size === m.text.length;

@@ -8,6 +8,9 @@ Tested one browser at a time in Firefox 158.0, ungoogled-chromium 156.0.8078.79 
 
 ## December 24
 
+- Fixed (2026.12.24.1951): when the browser had no room left for this site's saved data, a very big map (about 60,000 items) could be gone after you reloaded the page. It now comes back, with your edits.
+- Changed (2026.12.24.1951): a link weight of 0 now means nobody goes that way. Before, it counted as 1, so odds and simulations that follow the weights can come out different on maps with zeros. A missing weight still counts as 1. When every link out of an item has weight 0, walkers stop there and count as stuck.
+- A column named "constructor", "prototype" or "__proto__" (2026.12.24.1951) is kept when you bring in a file. It gets "(column)" added to its name, and the notes under the file say so. Before, it was left out without a word.
 - The online tour of family size (2026.12.24.1911) now starts by showing what a dot is and what every color means, and nothing moves until you tap Start. It tells one story, keeps the color key on screen, and uses the whole window on a laptop. The Senate tour has a color key and uses the whole window too.
 - Line up in the Alike tab (2026.12.24.1911): the dots are bigger when the window has room for them.
 - Playing the years in the Alike tab (2026.12.24.1911) is smoother in browsers built on WebKitGTK: about 40 pictures a second instead of 31 on our test machine.
