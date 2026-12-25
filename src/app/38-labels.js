@@ -18,7 +18,7 @@ function NamePlates(opt) {
   function size(q, o) { return q.size || (o.phone ? q.big ? 14 : 12 : q.big ? 16 : 13); }
   /* how wide each name is: worked out once, without drawing */
   function measure(q, o) {
-    var z = size(q, o), k = (q.big ? 'b' : 'n') + z + q.text, s = sizes.get(k); if (s) return s; if (sizes.size > 6000) sizes.clear(); if (!pen) pen = document.createElement('canvas').getContext('2d');
+    var z = size(q, o), k = (q.big ? 'b' : 'n') + z + q.text, s = sizes.get(k); if (s) return s; if (sizes.size > 6000) sizes.clear(); if (!pen) pen = pen2(document.createElement('canvas'));
     var two = split(q.text), c = pen, f1 = (q.big ? '700 ' : '600 ') + z + FACE, f2 = '500 ' + (z - 2) + FACE, name = two[0].length > 34 ? two[0].slice(0, 33) + '\u2026' : two[0], x, at;
     c.font = f1; x = c.measureText(name).width; at = x + z * .35; if (two[1]) { c.font = f2; x = at + c.measureText(two[1]).width; }
     s = { key: k, name: name, tail: two[1], f1: f1, f2: f2, at: at, cut: null, n: name.length + two[1].length, w: x, z: z, h: z * 1.9, time: Math.min(O.longest, O.base + O.letter * (name.length + two[1].length)) }; sizes.set(k, s); return s;
@@ -29,7 +29,7 @@ function NamePlates(opt) {
   function picture(s, o) {
     var q = s.q, m = s.m; if (s.cv && s.ink === q.ink && s.fg === o.fg && s.bg === o.bg && s.dpr === o.dpr) return s.cv; s.ink = q.ink; s.fg = o.fg; s.bg = o.bg; s.dpr = o.dpr;
     var k = m.key + '|' + q.ink + o.fg + o.bg + o.dpr, cv = art.get(k); if (cv) return s.cv = cv; if (art.size > 900) art.clear();
-    cv = document.createElement('canvas'); if (!m.cut) letters(m); cv.width = Math.ceil((m.w + 2 * PAD) * o.dpr); cv.height = Math.ceil(m.h * o.dpr); var c = cv.getContext('2d'), y = m.z * .95; c.scale(o.dpr, o.dpr); c.textBaseline = 'middle'; c.lineJoin = 'round'; c.strokeStyle = o.bg; c.lineWidth = 4;
+    cv = document.createElement('canvas'); if (!m.cut) letters(m); cv.width = Math.ceil((m.w + 2 * PAD) * o.dpr); cv.height = Math.ceil(m.h * o.dpr); var c = pen2(cv), y = m.z * .95; c.scale(o.dpr, o.dpr); c.textBaseline = 'middle'; c.lineJoin = 'round'; c.strokeStyle = o.bg; c.lineWidth = 4;
     var put = function (t, f, X, ink, a) { c.font = f; c.globalAlpha = .92; c.strokeText(t, X, y); c.globalAlpha = a; c.fillStyle = ink; c.fillText(t, X, y); };
     if (m.tail) put(m.tail, m.f2, PAD + m.at, q.ink || o.fg, q.ink ? 1 : .7); put(m.name, m.f1, PAD, o.fg, 1); art.set(k, cv); return s.cv = cv;
   }

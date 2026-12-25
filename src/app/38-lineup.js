@@ -86,6 +86,15 @@ function LineUp(o) {
     }
     if (g > .02) also.forEach(function (i) { if (i === hot) return; c.lineWidth = 2.6; c.strokeStyle = co.fg; for (l = 1; l < L; l++) { var p = spots[(l - 1) * o.n + i], m = spots[l * o.n + i]; if (!p || !m) continue; c.globalAlpha = .95 * Math.min(p[3], m[3]); c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(m[0], m[1]); c.stroke(); } });
     marks.forEach(function (m) { var me = m[4] === hot; c.globalAlpha = m[3] * (me ? 1 : 1 - .7 * dim); c.fillStyle = o.hue(o.tint(m[4])); c.beginPath(); c.arc(m[0], m[1], me ? m[2] + (m[2] * .5 + 1) * dim : m[2], 0, 7); c.fill(); if (!me && g < .5 && m[2] > 3) { c.lineWidth = 1; c.strokeStyle = co.bg; c.stroke(); } if (me) { c.globalAlpha = dim; c.lineWidth = 2; c.strokeStyle = co.fg; c.stroke(); } });
+    /* one year on screen: a ghost where each followed or picked item stood in its first year, and the way it came since. The way is true from side to side, which is what the scale measures; up and down only leads it to the dot. */
+    var ghosts = []; if (one > .3) { var who = new Set(also); if (hot >= 0 && dim > .05) who.add(hot); who.forEach(function (i) {
+      var m = spots[cur * o.n + i], l0 = 0; if (!m) return; while (l0 < L && !(G.x[l0][i] >= 0)) l0++; var gone = t - l0; if (l0 >= L || gone < .02) return;
+      var al = (also.has(i) ? 1 : dim) * (one - .3) / .7 * clamp(gone * 1.5, 0, 1) * m[3], x0 = sx(px(G.x[l0][i])), y0 = sy(G.floor - G.d / 2 - V.y[l0][i] * V.rise[l0]), r = r1 * k * 1.4 + 2.5, ink = o.hue(o.tint(i)), l, bow = Math.min(G.high * .3, Math.abs(m[0] - x0) * .16), way = [[x0, 0]], sum = 0, step = function (x) { sum += Math.abs(x - way[way.length - 1][0]) + .01; way.push([x, sum]); };   /* a long way arches over the dots */
+      for (l = l0 + 1; l < t; l++) if (G.x[l][i] >= 0) step(sx(px(G.x[l][i]))); step(m[0]);   /* spread by how far it went, not by time, so standing still adds nothing */
+      c.lineCap = c.lineJoin = 'round'; [[5.5, co.bg, .75], [2.5, ink, .8]].forEach(function (pen) { c.lineWidth = pen[0]; c.strokeStyle = pen[1]; c.globalAlpha = al * pen[2]; c.beginPath(); c.moveTo(x0, y0); for (l = 1; l < way.length; l++) { for (var far = 1; far < 7; far++) { var u = (way[l - 1][1] + (way[l][1] - way[l - 1][1]) * far / 6) / way[way.length - 1][1]; c.lineTo(mix(way[l - 1][0], way[l][0], far / 6), mix(y0, m[1], u) - bow * 4 * u * (1 - u)); } } c.stroke(); }); c.lineCap = 'butt';
+      c.beginPath(); c.arc(x0, y0, r, 0, 7); c.globalAlpha = al * .8; c.fillStyle = co.bg; c.fill(); c.globalAlpha = al * .3; c.fillStyle = ink; c.fill(); c.globalAlpha = al * .9; c.lineWidth = 1.5; c.strokeStyle = ink; c.stroke();
+      ghosts.push([x0, y0, r, al, D.layers[l0].name]); if (i === hot) { c.globalAlpha = m[3]; c.fillStyle = ink; c.beginPath(); c.arc(m[0], m[1], m[2] + (m[2] * .5 + 1) * dim, 0, 7); c.fill(); c.lineWidth = 2; c.strokeStyle = co.fg; c.stroke(); }
+    }); }
     if (also.size) marks.forEach(function (m) { if (!also.has(m[4]) || m[4] === hot) return; c.globalAlpha = m[3]; c.fillStyle = o.hue(o.tint(m[4])); c.beginPath(); c.arc(m[0], m[1], m[2] * 1.4 + .6, 0, 7); c.fill(); c.lineWidth = 2; c.strokeStyle = co.fg; c.stroke(); });
     /* a thick line through all the averages */
     av.forEach(function (A) { var ink = o.hue(A.g[1]);
@@ -98,9 +107,10 @@ function LineUp(o) {
     /* a year or a title is drawn once, with its outline, into a small picture that later frames copy */
     var word = function (str, x, y, al, ink, font) {
       if (al < .02) return; if (!s.soft || !moving) return text(str, x, y, al, ink, font); var key = str + '|' + ink + co.bg + font + s.dpr, p = words.get(key);
-      if (!p) { if (words.size > 200) words.clear(); c.font = font; p = document.createElement('canvas'); var W = c.measureText(str).width + 10, H = 24; p.width = Math.ceil(W * s.dpr); p.height = H * s.dpr; var d = p.getContext('2d'); d.scale(s.dpr, s.dpr); d.font = font; d.textAlign = 'center'; d.textBaseline = 'middle'; d.lineJoin = 'round'; d.lineWidth = 4; d.strokeStyle = co.bg; d.strokeText(str, W / 2, H / 2); d.fillStyle = ink; d.fillText(str, W / 2, H / 2); words.set(key, p); }
+      if (!p) { if (words.size > 200) words.clear(); c.font = font; p = document.createElement('canvas'); var W = c.measureText(str).width + 10, H = 24; p.width = Math.ceil(W * s.dpr); p.height = H * s.dpr; var d = pen2(p); d.scale(s.dpr, s.dpr); d.font = font; d.textAlign = 'center'; d.textBaseline = 'middle'; d.lineJoin = 'round'; d.lineWidth = 4; d.strokeStyle = co.bg; d.strokeText(str, W / 2, H / 2); d.fillStyle = ink; d.fillText(str, W / 2, H / 2); words.set(key, p); }
       var pw = p.width / s.dpr, ph = p.height / s.dpr; c.globalAlpha = al; c.drawImage(p, x - pw / 2, y - ph / 2, pw, ph);
     };
+    ghosts.sort(function (p, q) { return p[1] - q[1]; }).forEach(function (p, z) { var near = ghosts.some(function (q, j) { return j < z && q[4] === p[4] && Math.abs(q[0] - p[0]) < 44 && Math.abs(q[1] - p[1]) < 60; }); if (!near && p[4]) text(p[4], clamp(p[0], 20, w - 20), p[1] - p[2] - 9, p[3], co.fg, '600 ' + (small - 1) + FACE); });
     var flags = [];
     av.forEach(function (A, z) {
       var gr = A.g, ink = o.hue(gr[1]), m0 = A.mean[a], m1 = A.mean[b], here = mix(A.ma[a], A.ma[b], f);
@@ -122,6 +132,7 @@ function LineUp(o) {
       var i = m[4], p = 0; if (i === s.hot || also.has(i)) { if (g > .5 && m[5] !== lastYear(i)) return; p = i === s.hot ? 2000 : 1500; } else { if (s.only || g > .02 || !o.on(i) || v[i] !== v[i]) return; var own = groups.findIndex(function (z) { return z[1] === o.tint(i); }); if (groups.length >= 2 && own >= 0 && own < 2) { var u = pos(v[i]), far = Math.abs(u - M[own]) / Math.max(.08, Math.abs(M[own] - M[1 - own])); if ((u - M[own]) * (M[1 - own] - M[own]) > 0 && far > .2) p = 100 * far; } else if (groups.length < 2) { var u2 = G.x[cur][i]; p = 60 * Math.abs(u2 - .5) * 2; if (G.y[cur][i] > 0) p = 0; } }
       if (p) list.push({ id: i, x: m[0], y: m[1], r: m[2], p: p, text: o.name(i), ink: o.hue(o.tint(i)), big: p >= 1000, sides: m[0] < w * .55 ? [0, 2] : [1, 2], hold: goT === null || p >= 1000 || Math.abs(t - Math.round(t)) < .1, speed: 0, busy: 3, stay: p >= 1000 });
     });
+    ghosts.forEach(function (p, z) { for (var n = 0; n < 6; n++) dots.push([p[0], p[1] - (n % 2 ? p[2] + 9 : 0), p[2], -2 - z]); });   /* other names count a ghost and its year as six dots, too many to cover; the picked ones may still pass */
     list.sort(function (p, q) { return q.p - p.p; }); if (names.draw(c, list.slice(0, 40), { w: w, h: g > .5 ? h - 24 - G.low : G.floor + 4, dpr: s.dpr, now: s.now, phone: phone, fg: co.fg, bg: co.bg, cap: phone ? 6 : 12, dots: dots, keepOff: [[0, 0, phone ? 200 : 250, head + 28], [w - 110, 0, w, 46]] })) moving = true;
     c.globalAlpha = 1; return moving;
   }
