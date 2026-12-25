@@ -88,9 +88,27 @@ function findRuns(q, max, done, far) {
     if (far && far.length) { var e = far.shift(); qs[e] = N && tot ? score(e) : 0; qs[Math.round(e * .93)] = score(Math.round(e * .93)); more.push(e); setTimeout(bite, 0); return; }
     var out = [], top = .1; for (i = 2; i <= max; i++) if (qs[i] > top + .03 && qs[i] > qs[i - 1] && qs[i] > qs[i + 1]) { top = qs[i]; out.push(i); }
     more.forEach(function (e) { if (qs[e] > top + .03 && qs[e] > qs[Math.round(e * .93)]) { top = qs[e]; out.push(e); } });
-    /* a part of the real thing (every 8 hours, when the day tells far more) is not worth a stop */
-    done(out.filter(function (p) { return !out.some(function (r) { return r > p && r % p === 0 && qs[r] > qs[p] * 1.5; }); }), qs);
+    if (out.length && n < 8000) return doubt(out); finish(out);
   })();
+  /* a part of the real thing (every 8 hours, when the day tells far more) is not worth a stop */
+  function finish(out) { done(out.filter(function (p) { return !out.some(function (r) { return r > p && r % p === 0 && qs[r] > qs[p] * 1.5; }); }), qs); }
+  /* Numbers that bounce or sway on their own line up for a while by chance. So make up 39 tables that hang together from one number to the next as this one does but repeat nothing, and keep only the widths that beat the best width of at least 38 of them. */
+  function doubt(out) {
+    var real = v, c0 = 0, c1 = 0, c2 = 0, i, seed = 7, made = 0, high = 0, need = 39, lost = out.map(function () { return 0; });
+    for (i = 2; i < n; i++) if (real[i] === real[i] && real[i - 1] === real[i - 1] && real[i - 2] === real[i - 2]) { c0 += real[i] * real[i]; c1 += real[i] * real[i - 1]; c2 += real[i] * real[i - 2]; }
+    if (!c0) return finish(out); var r1 = c1 / c0, r2 = c2 / c0, d = 1 - r1 * r1, A = d > 1e-9 ? r1 * (1 - r2) / d : r1, B = d > 1e-9 ? (r2 - r1 * r1) / d : 0;
+    function rnd() { seed = seed + 0x6d2b79f5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }
+    function live(top) { return out.some(function (p, k) { return lost[k] < 2 && qs[p] > top; }); }
+    (function next() {
+      if (stop) return; var t = performance.now();
+      while (made < need && live(-1) && performance.now() - t < 6) {
+        var u = new Float64Array(n), a = 0, b = 0, x, j, top = 0; for (j = -200; j < n; j++) { x = A * a + B * b + Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(6.283185 * rnd()); b = a; a = x; if (j >= 0) u[j] = real[j] === real[j] ? x : NaN; }
+        v = u; for (j = 2; j <= max && live(top); j++) top = Math.max(top, score(j)); for (j = 0; j < more.length && live(top); j++) top = Math.max(top, score(more[j])); v = real;
+        for (j = 0; j < out.length; j++) if (qs[out[j]] <= top) lost[j]++; made++; high = Math.max(high, top); if (made === 5 && out.every(function (p) { return qs[p] > high * 2; })) need = made;   /* twice as good as the best of five: clear enough */
+      }
+      if (made < need && live(-1)) setTimeout(next, 0); else finish(out.filter(function (p, k) { return lost[k] < 2; }));
+    })();
+  }
   return function () { stop = true; };
 }
 /** The chart itself. */

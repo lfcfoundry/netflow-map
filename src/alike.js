@@ -117,7 +117,7 @@ function score(M, pick) {
   const featCol = k => { let r = c.feat.get(k); if (r) return r; const D = sim(n), len = new Float64Array(n), post = new Map(); M.fb.forEach((b, i) => { for (const [t, v] of b) if (t.startsWith(k + '\t')) { const x = v * (M.shares.has(k) ? 2.5 : M.F.idf(t)); len[i] += x * x; let l = post.get(t); if (!l) post.set(t, l = []); l.push(i, x); } }); for (const l of post.values()) for (let a = 0; a < l.length; a += 2) for (let b = a + 2; b < l.length; b += 2) { const p = l[a] < l[b] ? l[a] * n + l[b] : l[b] * n + l[a]; D[p] += l[a + 1] * l[b + 1]; } c.feat.set(k, r = { D, len }); return r; };
   const features = cols => { const S = sim(n), len = new Float64Array(n); for (const k of cols) { const r = featCol(k); for (let i = 0; i < S.length; i++) S[i] += r.D[i]; for (let i = 0; i < n; i++) len[i] += r.len[i]; } for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) S[i * n + j] = S[i * n + j] / (Math.sqrt(len[i] * len[j]) || 1); return tied(M, S, n, len, 1e-6); };   // equal scores: the pair more alike overall goes first
   const facts = cols => { const S = sim(n), has = new Uint8Array(n), pl = cols.map(k => M.place[k]); for (const p of pl) for (let i = 0; i < n; i++) if (p[i] >= 0) has[i] = 1; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { let s = 0, m = 0; for (const p of pl) if (p[i] >= 0 && p[j] >= 0) { const e = p[i] - p[j]; s += e * e; m++; } S[i * n + j] = (m ? -Math.sqrt(s / m) : -1); } return tied(M, S, n, has, -9); };
-  for (const k of M.on) { const q = w[k] === undefined ? 1 : +w[k]; if (!(q > 0)) continue; const own = k === 'features' ? pick.feat : k === 'facts' ? pick.fact : null, all = k === 'features' ? M.feat : M.fact; if (own && !own.length) continue; sum.push([own && own.length < all.length ? (k === 'features' ? features(own) : facts(own)) : M.P[k], q]); tot += q; }
+  for (const k of M.on) { const q = w[k] === undefined ? 1 : +w[k]; if (!(q > 0)) continue; const own = k === 'features' ? pick.feat : k === 'facts' ? pick.fact : null, all = k === 'features' ? M.feat : M.fact; if (own && !own.length) continue; sum.push([own && own.length < all.length ? (k === 'features' ? features(own) : facts(own)) : M.P[k], q, k === 'facts' ? own || all : null]); tot += q; }
   if (!sum.length) return null; if (sum.length === 1) return { P: sum[0][0], sum };
   const S = sim(n); for (let i = 0; i < S.length; i++) { let s = 0, t = 0; for (const [P, q] of sum) if (P[i] >= 0) { s += P[i] * q; t += q; } S[i] = t ? s / t : 0; } return { P: ranks(S, n), sum };
 }
@@ -130,6 +130,27 @@ function steady(r, n, want, times) {
     const g = new Int32Array(m); groups(B, m, want, null, n).list.forEach((x, k) => x.items.forEach(i => { g[i] = k; })); for (let a = 0; a < m; a++) for (let b = 0; b < m; b++) { const p = ids[a] * n + ids[b]; both[p]++; if (g[a] === g[b]) C[p]++; } }
   for (let i = 0; i < C.length; i++) C[i] = (C[i] + .5 * r.P[i]) / (both[i] + .5); const g = groups(C, n, want, r.P), fam = new Int32Array(n); g.list.forEach((x, k) => x.items.forEach(i => { fam[i] = k; }));
   g.sure = new Float32Array(n); for (let i = 0; i < n; i++) { let s = 0, m = 0; for (let j = 0; j < n; j++) if (j !== i && fam[j] === fam[i]) { s += C[i * n + j]; m++; } g.sure[i] = m ? s / m : 1; } return g;
+}
+/** do the groups hold? Two samples that share half their items are grouped apart: the share of pairs that land together in both. */
+function firm(P, n, want, times, rnd) {
+  const m = Math.min(n, 180), k = Math.floor(m * 2 / 3); let hit = 0, all = 0;
+  for (let q = 0; q < times; q++) {
+    const ids = shuffle(Array.from({ length: n }, (_, i) => i), rnd), [A, B] = [ids.slice(0, k), ids.slice(m - k, m)].map(l => { const S = sim(k), o = new Map(); for (let a = 0; a < k; a++) for (let b = 0; b < k; b++) S[a * k + b] = P[l[a] * n + l[b]]; rows(S, k, want).list.forEach((x, c) => x.items.forEach(i => { o.set(l[i], c); })); return o; }), both = [...A.keys()].filter(i => B.has(i));
+    for (let a = 0; a < both.length; a++) for (let b = 0; b < a; b++) { const s = A.get(both[a]) === A.get(both[b]), t = B.get(both[a]) === B.get(both[b]); if (s) all++; if (t) all++; if (s && t) hit += 2; }
+  }
+  return all ? hit / all : 1;
+}
+function shuffle(a, rnd) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)), x = a[i]; a[i] = a[j]; a[j] = x; } return a; }
+/** true when the families are no firmer than those of a table where nothing hangs together. Several comparisons: how often two of a family land together again (real tables .58 and more, with every column shuffled .51 at most). Numbers only: against this same table with each column shuffled. Links, fewer than three columns and other single comparisons are not judged. */
+function weak(M, r, g, want) {
+  const n = M.n; if (M.links || n < 60) return false; if (g.sure) { let s = 0; for (const v of g.sure) s += v; return s / n < .52; }
+  const cols = r.sum[0][2]; if (!cols || cols.length < 3) return false; let z = 7, luck = 0; const rnd = () => { z = (z + 0x6d2b79f5) | 0; let t = Math.imul(z ^ (z >>> 15), 1 | z); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }, m = Math.min(n, 180);
+  /* first: do the columns move together at all? Then some pairs are close in all of them and others far in all of them, so the distances spread wider than after shuffling. */
+  const far = pl => { const S = sim(m); for (let i = 0; i < m; i++) for (let j = i + 1; j < m; j++) { let s = 0, c = 0; for (const p of pl) if (p[i] >= 0 && p[j] >= 0) { const e = p[i] - p[j]; s += e * e; c++; } S[i * m + j] = c ? -Math.sqrt(s / c) : -1; } return S; }, wide = S => { let a = 0, b = 0, c = 0; for (let i = 0; i < m; i++) for (let j = i + 1; j < m; j++) { const v = S[i * m + j] * S[i * m + j]; a += v; b += v * v; c++; } return b / c - a / c * a / c; };
+  const some = shuffle(Array.from({ length: n }, (_, i) => i), rnd).slice(0, m), own = cols.map(k => some.map(i => M.place[k][i])), real = wide(far(own)), Ns = [];
+  let beat = 0; for (let q = 0; q < 12; q++) { const S = far(own.map(p => shuffle(p.slice(), rnd))); if (wide(S) * 1.02 < real) beat++; if (q < 3) Ns.push(S); } if (beat > 10) return false;
+  for (const S of Ns) luck += firm(ranks(S, m), m, want, 1, rnd) / 3;
+  return firm(r.P, n, want, 3, rnd) < luck + .1;
 }
 /** the lines of the network: each item's few strongest matches that are alike enough */
 function lines(P, n, per, min, keep) {
@@ -155,5 +176,5 @@ function why(M, i, j) {
   const f = M.fact.map(k => ({ col: k, a: M.nodes[i].attrs[k], b: M.nodes[j].attrs[k], gap: Math.abs(M.place[k][i] - M.place[k][j]), far: Math.abs((M.place[k][i] + M.place[k][j]) / 2 - .5) })).filter(x => x.a !== undefined && x.b !== undefined), close = f.filter(x => x.gap < Math.max(.12, 1.01 / Math.max(1, M.n - 1)) && Math.abs(x.a - x.b) <= .2 * Math.max(Math.abs(x.a), Math.abs(x.b))).sort((x, y) => (y.far - y.gap) - (x.far - x.gap)), apart = f.slice().sort((x, y) => y.gap - x.gap);
   return { shared: sh, near: nr, nouns: nn, close, apart };
 }
-const api = { LENS, tables, build, groups, score, steady, lines, typical, traits, why, kinds }; if (typeof module !== 'undefined' && module.exports) module.exports = api; else G.NFMAlike = api;
+const api = { LENS, tables, build, groups, score, steady, weak, lines, typical, traits, why, kinds }; if (typeof module !== 'undefined' && module.exports) module.exports = api; else G.NFMAlike = api;
 })(typeof self !== 'undefined' ? self : this);

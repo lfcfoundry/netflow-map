@@ -139,7 +139,7 @@ var ALIKE = (function () {
       all.sort(function (x, y) { return y[0] - x[0]; }); all.forEach(function (q) { if (!done.has(q[1]) && !taken.has(q[2])) { done.add(q[1]); taken.add(q[2]); d.list[q[1]].hue = q[2]; } });
       d.list.forEach(function (g) { if (g.hue === undefined) { var x = 0; while (taken.has(x)) x++; g.hue = x; taken.add(x); } });
     } else d.list.forEach(function (g, k) { g.hue = k; });
-    cur.full = { order: d.order, list: d.list }; sift();
+    cur.full = { order: d.order, list: d.list }; cur.weak = !!d.weak; sift();
   }
   function sift() {
     var a = cur.full; if (!a) return; cur.order = a.order.filter(function (i) { return !keep || keep[i]; });
@@ -192,7 +192,7 @@ var ALIKE = (function () {
     var n = R.n, A = R.P.all, pairs = [], link = new Set(), i, j, all = function (k) { return function () { return k; }; }; F = [];
     for (i = 0; i < n; i++) for (j = i + 1; j < n; j++) if (A[i * n + j] > .9) pairs.push([A[i * n + j], i, j]); pairs.sort(function (a, b) { return b[0] - a[0]; });
     map.links.forEach(function (l) { link.add(Math.min(l[0], l[1]) * n + Math.max(l[0], l[1])); });
-    F.push({ t: function () { return !cur.order.length ? 'Nothing meets ' + (conds.length > 1 ? 'all of these conditions.' : 'this condition.') : 'The ' + nfmt(cur.order.length) + ' ' + many() + ' fall into ' + cur.list.length + (cur.list.length === 1 ? ' family.' : ' families.'); } });
+    F.push({ t: function () { return !cur.order.length ? 'Nothing meets ' + (conds.length > 1 ? 'all of these conditions.' : 'this condition.') : 'The ' + nfmt(cur.order.length) + ' ' + many() + (cur.weak && cur.list.length > 1 ? ' do not fall into clear families. These ' + cur.list.length + ' are only the closest fit.' : ' fall into ' + cur.list.length + (cur.list.length === 1 ? ' family.' : ' families.')); } });
     if (pairs[0]) F.push({ t: all(nm(pairs[0][1]) + ' and ' + nm(pairs[0][2]) + ' are the most alike of all.'), p: pairs[0] });
     var far = pairs.find(function (p) { var a = map.nodes[p[1]].group, b = map.nodes[p[2]].group; return a && b && a !== b; }); if (far) F.push({ t: all(nm(far[1]) + ' and ' + nm(far[2]) + ' are the most alike pair from different groups.'), p: far });
     var no = link.size ? pairs.find(function (p) { return p !== pairs[0] && p !== far && !link.has(p[1] * n + p[2]); }) : null; if (no) F.push({ t: all(nm(no[1]) + ' and ' + nm(no[2]) + ' are very alike, yet nothing links them on the map.'), p: no });
