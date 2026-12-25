@@ -8,6 +8,8 @@ Tested one browser at a time in Firefox 158.0, ungoogled-chromium 156.0.8078.79 
 
 ## December 25
 
+- The map moves evenly now (2026.12.25.0007) when you press Fit, zoom with the wheel, let go of a drag, or turn the Alike network. Before, some steps were longer than others, which looked like stutter.
+- On screens faster than 60 FPS (2026.12.25.0007), zooming and sliding take the same time as on any other screen. Before, they ran faster there.
 - Line up the pattern (2026.12.25.0001) has a new look. The numbers wind around a dial, oldest at the center, and the middle says what one turn is. Once they line up, the hours, days or months stand around the edge.
 - A family picked in the Alike network (2026.12.25.0001) turns around its own middle in 3D, and the other families step back. Before, it could swing out of the picture.
 - Senate and House pictures in the Alike tab (2026.12.25.0001) put Democrats on the left and Republicans on the right, with independents placed by how they vote. The Senate line shows whose side each end is, and the guided tour says the same.

@@ -510,26 +510,27 @@ new ResizeObserver(function () { if (S.tab === 'map') { var was = S.stageW; appl
 
 /* ---------------------------------------------------------------- camera: eased zoom, eased fit and center, fling */
 var reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-var CAM = { raf: 0, anim: null, wheel: null, fling: null };
+var CAM = { raf: 0, anim: null, wheel: null, fling: null, last: 0 };
 function stopCam() { if (CAM.raf) cancelAnimationFrame(CAM.raf); CAM.raf = 0; CAM.anim = CAM.wheel = CAM.fling = null; }
-function camLoop() {
-  CAM.raf = 0; var now = performance.now(), moving = false, v = S.view;
+/* `now` is the time of the frame itself. Reading the clock here instead would move the map by uneven steps, because each frame's work starts a little earlier or later. */
+function camLoop(now) {
+  var moving = false, v = S.view, dt = CAM.last ? Math.max(1, Math.min(50, now - CAM.last)) : 16.7; CAM.raf = 0; CAM.last = now;
   if (CAM.anim) {
-    var a = CAM.anim, u = Math.min(1, (now - a.t0) / a.ms), e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+    var a = CAM.anim, u = Math.max(0, Math.min(1, (now - a.t0) / a.ms)), e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
     var k = a.k0 * Math.pow(a.k1 / a.k0, e), cx = a.cx0 + (a.cx1 - a.cx0) * e, cy = a.cy0 + (a.cy1 - a.cy0) * e;
     v = { k: k, tx: a.bx - cx * k, ty: a.by - cy * k }; if (u >= 1) CAM.anim = null; else moving = true;
   } else if (CAM.wheel) {
     var w = CAM.wheel, d = Math.log(w.kT / v.k);
     if (Math.abs(d) < 0.002) { v = { k: w.kT, tx: w.ax - w.wx * w.kT, ty: w.ay - w.wy * w.kT }; CAM.wheel = null; }
-    else { var k2 = v.k * Math.exp(d * 0.28); v = { k: k2, tx: w.ax - w.wx * k2, ty: w.ay - w.wy * k2 }; moving = true; }
+    else { var k2 = v.k * Math.exp(d * (1 - Math.exp(-dt / 50.8))); v = { k: k2, tx: w.ax - w.wx * k2, ty: w.ay - w.wy * k2 }; moving = true; }
   } else if (CAM.fling) {
-    var f = CAM.fling; v = { k: v.k, tx: v.tx + f.vx, ty: v.ty + f.vy }; f.vx *= 0.93; f.vy *= 0.93;
+    var f = CAM.fling; var go = dt / 16.7, slow = Math.pow(0.93, go); v = { k: v.k, tx: v.tx + f.vx * go, ty: v.ty + f.vy * go }; f.vx *= slow; f.vy *= slow;
     if (Math.abs(f.vx) + Math.abs(f.vy) < 0.15) CAM.fling = null; else moving = true;
   }
   S.view = v; requestDraw(); renderKeyPos();
   if (moving) CAM.raf = requestAnimationFrame(camLoop);
 }
-function kick() { if (!CAM.raf) CAM.raf = requestAnimationFrame(camLoop); }
+function kick() { if (!CAM.raf) CAM.last = 0; if (!CAM.raf) CAM.raf = requestAnimationFrame(camLoop); }
 function clampZoom(k) { var lo = (S.fitK || 0.1) * 0.2, hi = Math.max(10, (S.fitK || 1) * 40); return clamp(k, lo, hi); }
 function worldOf(x, y) { return [(x - S.view.tx) / S.view.k, (y - S.view.ty) / S.view.k]; }
 /** Zoom around a screen point, easing toward the new level. */

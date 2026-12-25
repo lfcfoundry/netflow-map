@@ -8,7 +8,7 @@ var ALIKE = (function () {
   var SAY = { concepts: 'what the words mean', language: 'how the text is worded', nouns: 'things and names mentioned', features: 'values in common', facts: 'numbers that are close', links: 'linked to the same items' };
   var root = null, el = {}, W = null, map = null, R = null, key = 0, C = null, mode = 'net', cur = {}, F = [], f = 0, zoom = null, pick = null, dot = -1, geo = null, X = null, L = [], keep = null, hueOf = null, HUE = HUE_L;
   var heat = 0, raf = 0, view = null, cam = { k: 1, x: 0, y: 0 }, before = null, want = null, busy = false, turn = 0, asked = null, rounds = [], axes = null, playT = 0, dye = null, restT = 0, askAt = 0, widths = new Map(), laid = false, doneTurn = 0;
-  var bareOnly = false, arrive = false, sorting = null, yaw = .5, tilt = .35, spin = false, view3 = null, goal = null, fam = null, conds = [], where = [], filterMs = 0, line = null, plates = null, frameAt = 0, camAt = null, turnAt = null, lineCol = '', frameMs = 16, morph = null, famU = 0, famWas = null, camV = [0, 0, 0], viewV = [0, 0, 0, 0], view3V = [0, 0, 0, 0, 0];   /* the 3D view's angle; where the camera is heading (a list of items, empty for all of them); the family looked at; the conditions */
+  var clock = 0, bareOnly = false, arrive = false, sorting = null, yaw = .5, tilt = .35, spin = false, view3 = null, goal = null, fam = null, conds = [], where = [], filterMs = 0, line = null, plates = null, frameAt = 0, camAt = null, turnAt = null, lineCol = '', frameMs = 16, morph = null, famU = 0, famWas = null, camV = [0, 0, 0], viewV = [0, 0, 0, 0], view3V = [0, 0, 0, 0, 0];   /* the 3D view's angle; where the camera is heading (a list of items, empty for all of them); the family looked at; the conditions */
   var defaults = function () { return { w: {}, feat: null, fact: null, min: .95, per: 3, dye: '' }; };
   var cap1 = function (s) { s = String(s); return s.charAt(0).toUpperCase() + s.slice(1); }, short = function (k) { return String(k).replace(/ \(.*/, ''); }, bare = function (k) { return String(k).replace(/ \((%|\$|sq km|years)\)/, ''); };
   var midway = function (s) { return /^.[A-Z0-9]/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1); };   /* mid-sentence: Passage 2017 becomes passage 2017, GDP stays */
@@ -243,8 +243,8 @@ var ALIKE = (function () {
     relink(false); var turns = n > 400 ? 160 : 260, q = 0, my = key; (function some() { if (my !== key || !X) return; var t = performance.now(); while (q < turns && performance.now() - t < 7) round(1.2 * Math.pow(.02, q++ / turns)); if (q < turns) setTimeout(some, 0); else { upright(9); for (var i = 0; i < R.n; i++) snap(i); then(); } })();
   }
   function wake(t) { heat = Math.max(heat, t); if (mode !== 'grid' && !raf && S.tab === 'alike' && X) raf = requestAnimationFrame(tick); }
-  function tick() {
-    raf = 0; if (mode === 'grid' || S.tab !== 'alike' || !X) return; var t = performance.now(); if (spin) yaw += Math.min(.05, (t - (tick.at || t)) * .0004); tick.at = t; X.seen[mode] = X.ver; if (mode === 'line') heat = 0;
+  function tick(beat) {   /* beat: the time of the frame itself, so everything moves by even steps */
+    raf = 0; if (mode === 'grid' || S.tab !== 'alike' || !X) return; var t = performance.now(); if (spin) yaw += Math.min(.05, (beat - (tick.at || beat)) * .0004); tick.at = beat; clock = beat; X.seen[mode] = X.ver; if (mode === 'line') heat = 0;
     if (heat > .004) { round(.55 * heat); if (performance.now() - t < 4) round(.55 * heat); heat *= .955; upright(.08); } else heat = 0;   /* a second round only when the first was quick */
     var moving = paint(); rounds.push(performance.now() - t); if (rounds.length > 600) rounds.shift(); if (heat || moving || spin) raf = requestAnimationFrame(tick); else tick.at = 0;
   }
@@ -256,7 +256,7 @@ var ALIKE = (function () {
   function paint() {
     var z = sizeOf(), phone = z.phone, w = z.w, h2 = z.h, cv = el.net, dpr = Math.max(1, window.devicePixelRatio || 1), c = cv.getContext('2d'), co = colors(), n = R.n, moving = false, i, q; if (w < 40) return false;
     if (fit(cv, w, h2)) { view = null; if (line) line.redo(); }
-    var now = performance.now(), dt = Math.min(50, now - frameAt || 16); frameAt = now; frameMs = dt;
+    var now = clock, dt = Math.min(50, now - frameAt || 16); frameAt = now; frameMs = dt;
     if (mode === 'line') { c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h2); moving = chase(w, h2, 0, 0) || moving; moving = line.paint(c, { w: w, h: h2, dpr: dpr, now: now, phone: phone, cam: cam, co: co, hot: dot, only: bareOnly }) || moving; if (!playT && !dot0()) lineWord(); if (cv.getAttribute('aria-label') !== el.h.textContent) cv.setAttribute('aria-label', el.h.textContent); return moving; }
     if (follow(dt)) moving = true;
     /* the row of items that are not this alike to any */
@@ -311,7 +311,7 @@ var ALIKE = (function () {
     var own = fam ? fam.g.items.filter(function (i) { return X.deg[i] && (!keep || keep[i]); }) : []; if (own.length) { c = [0, 0, 0]; own.forEach(function (i) { for (d = 0; d < 3; d++) c[d] += X.g3[i * 3 + d] / own.length; }); }
     var to = [Math.min(w - 2 * px, H - 2 * py) / 2 / r, c[0], c[1], c[2], r]; if (!view3) view3 = to; else view3 = view3.map(function (v, k) { if (Math.abs(to[k] - v) > (k ? .3 : 1e-3)) mv = true; return spring(v, view3V, k, to[k], 11); });
     var cy = Math.cos(yaw), sy = Math.sin(yaw), ct = Math.cos(tilt), st = Math.sin(tilt), R3 = view3[4], eye = R3 * 3.2;
-    var T = turnAt || (turnAt = { yaw: yaw, tilt: tilt, a: 0, b: 0, t: 0 }), nowT = performance.now(), dT = Math.max(4, Math.min(100, nowT - T.t)), eT = Math.min(1, dT / 80); T.a += ((yaw - T.yaw) / dT - T.a) * eT; T.b += ((tilt - T.tilt) / dT - T.b) * eT; T.yaw = yaw; T.tilt = tilt; T.t = nowT; T.on = Math.abs(T.a) + Math.abs(T.b) > 3e-5; if (T.on) mv = true; else T.a = T.b = 0;
+    var T = turnAt || (turnAt = { yaw: yaw, tilt: tilt, a: 0, b: 0, t: 0 }), nowT = clock, dT = Math.max(4, Math.min(100, nowT - T.t)), eT = Math.min(1, dT / 80); T.a += ((yaw - T.yaw) / dT - T.a) * eT; T.b += ((tilt - T.tilt) / dT - T.b) * eT; T.yaw = yaw; T.tilt = tilt; T.t = nowT; T.on = Math.abs(T.a) + Math.abs(T.b) > 3e-5; if (T.on) mv = true; else T.a = T.b = 0;
     var put = function (A, V, cy, sy, ct, st, X1, Y1, size, far) { for (var q = 0; q < R.n; q++) { var i = q * 3, x = A[i] - V[1], y = A[i + 1] - V[2], z = A[i + 2] - V[3], x1 = x * cy + z * sy, z1 = z * cy - x * sy, y1 = y * ct - z1 * st, z2 = z1 * ct + y * st, p = eye / Math.max(eye * .3, eye + z2); X1[q] = x1 * p * V[0]; Y1[q] = y1 * p * V[0]; if (size) { size[q] = p; far[q] = Math.max(0, Math.min(1, (z2 / R3 + 1) / 2)); } } };
     put(X.g3, view3, cy, sy, ct, st, X.bx, X.by, X.size, X.far); var ya = yaw + T.a * 300, ta = tilt + T.b * 300; put(X.q, view3, Math.cos(ya), Math.sin(ya), Math.cos(ta), Math.sin(ta), X.gx, X.gy);
     return mv;

@@ -4,6 +4,20 @@ Copyright (c) 2026 LFC Foundry. MIT License.
 
 What changed in each build, newest first, for developers, in three depths: Quick (what changed and whether saved files, saved layouts or settings are affected), Details (where it lives, numbers with the browser named) and Deep (design reasons, tests, what was tried). People who use the app read CHANGELOG.md. Builds are stamped `year.month.day.HHMM` (US Eastern). Builds before 2026.10.26 are backfilled from the build log; their Details give the browsers each build was tested in, and docs/BENCHMARKS.md holds the measurements.
 
+## 2026.12.25.0007 · Even movement: the map is placed by the time of the frame
+
+### Quick
+No format change. Saved files, layouts and settings are not affected.
+
+### Details
+- `src/app/30-map.js` `camLoop(now)` and `src/app/39-alike.js` `tick(beat)` / `paint()` use the time the browser hands to `requestAnimationFrame`, not `performance.now()` read inside the callback.
+- Wheel zoom and the slide after a drag now depend on the time since the last frame. At 60 FPS they behave as before; on faster screens they no longer run faster.
+- Fit after an 8 times zoom, 8 moves a run, step against the average of its neighbors, 95th percentile: Firefox 158 43.4% and 36.6% before, 5.3% and 4.5% after (two runs each); ungoogled Chromium 156 25.4% before, 6.4% after (one run each). Turning the Senate network in 3D, 4 s, two runs each, 95th percentile: Chromium 14.6% and 18.0% before, 0.9% after; Firefox 18.9% and 24.1% before, 6.4% and 6.5% after. Wheel zoom and slide were not measured.
+- Browser test blocks gone, linklists, views, moves, big, turn3d, 6, pan, alike: no failures in ungoogled Chromium 156 and Firefox 158; views, moves, pan, alike: no failures in WebKitGTK 2.54.5.
+
+### Deep
+A callback starts a few milliseconds later in some frames than in others, while the pictures appear at even times. Placing the map by the clock read inside the callback turns that difference into uneven steps, even with no late picture. The work timer in `tick` still reads the clock, because it measures work and moves nothing.
+
 ## 2026.12.25.0001 · Democrats on the left, Republicans on the right; a dial for Line up the pattern
 
 ### Quick
