@@ -15,7 +15,7 @@ function exportLinksCsv() {
   return rows.join('\n') + '\n';
 }
 /** Draws the key onto a picture so pictures carry their own explanation. */
-function drawKeyOn(ctx, sc, W, H, theme, o) { NFMGifKey.drawKey(ctx, sc, W, H, o, S.V.fmt.font); }
+function drawKeyOn(ctx, sc, W, H, theme, o) { return NFMGifKey.drawKey(ctx, sc, W, H, o, S.V.fmt.font) || 0; }
 /** Renders the current scene to a canvas of the wanted size (null when nothing is drawn). */
 function sceneToCanvas(sc, w, hh, withKey) {
   return new Promise(function (resolve) {

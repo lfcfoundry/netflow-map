@@ -1,0 +1,65 @@
+<!doctype html>
+<!-- Copyright (c) 2026 LFC Foundry. MIT License. Make your own tour: a table of numbers over the years becomes a guided tour in the live Netflow Map. story.js reads the table and writes the words, tour.js plays it. Nothing is sent anywhere: the table stays in this page, and fence.js keeps the person's saved maps out of reach. -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Make your own tour</title>
+<link rel="stylesheet" href="tour.css?v=5">
+<style>
+.card{background:var(--card);border:1px solid var(--l);border-radius:12px;padding:14px 16px;margin-top:12px}.card h2{font-size:18px;margin:0 0 6px}.card p{margin:0 0 10px;font-size:15px}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px}.duo .all{grid-column:1/-1}label{display:block;font-size:14px;color:var(--m)}input,select,textarea{display:block;width:100%;min-height:44px;margin-top:3px;padding:8px 10px;font:16px system-ui,sans-serif;color:var(--f);background:var(--bg);border:1px solid var(--l);border-radius:10px}textarea{height:110px}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--a);outline-offset:1px}.row{display:flex;flex-wrap:wrap;gap:8px}.row button{flex:1 1 150px}#err{color:var(--bad);font-weight:600;margin:10px 0 0}#read{color:var(--m);font-size:14px;margin:10px 0 0}#drop.over{border-color:var(--a);border-style:dashed}
+body.on .setup,body[data-done] .setup{display:none}body.on .float.wait{display:block}#again{margin-top:12px}#again .main{flex:1 1 150px}body:not([data-ready]) #intro,body:not([data-ready]) .float{display:none}#key:not(:has(span)){display:none}
+</style></head><body>
+<header><small>LFC Foundry, Netflow Map</small><h1>Make your own tour</h1><p>Your table becomes a guided tour that plays by itself.</p></header>
+<main>
+<section class="card setup" id="drop"><h2>1. Load your table</h2><p>It needs names (states, schools, products), years, and one number for each. A column with groups gives the dots their colors; without one, the color shows where each dot started.</p><div class="row"><button id="pick">Choose a file</button><button id="paste">Paste a table</button><button id="try">Try an example</button></div><input id="file" type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" hidden><div id="pbox" hidden><label style="margin-top:10px">Your table, with column names in the first row<textarea id="ptext" spellcheck="false"></textarea></label><div class="row" style="margin-top:8px"><button id="puse">Use this table</button></div></div><p id="err" role="alert" hidden></p><p id="read" role="status" hidden></p></section>
+<section class="card setup" id="opts" hidden><h2>2. Make it yours</h2><div class="duo"><label class="all">Title<input id="o-title" maxlength="60"></label><label class="all">What the number says<input id="o-measure" maxlength="50"></label><label>One dot is one<input id="o-one" maxlength="24"></label><label>More than one<input id="o-many" maxlength="24"></label><label>Follow<select id="o-a"></select></label><label>And<select id="o-b"></select></label><label class="all" id="l-line">Count how many reach<input id="o-line" inputmode="decimal"></label></div></section>
+<div id="intro"></div>
+<div class="float"><div class="bar"><button id="go" class="main">Start the tour</button><button id="back" hidden>Back</button><button id="pause" hidden>Pause</button><button id="next" hidden>Forward</button><button id="stop" hidden>Stop</button><button id="copy" hidden>Copy results</button></div><progress id="p" max="100" value="0"></progress><div id="n">Nothing moves until you tap Start.</div></div>
+<div id="v" role="status" hidden></div><div class="tiles" id="t" hidden></div><div id="key" class="key"></div><div id="c" hidden><b id="cy"></b><p id="cp"></p></div><div id="stage" hidden><iframe id="f" title="Netflow Map"></iframe><canvas id="over" aria-hidden="true"></canvas><div id="load" role="status"><div id="dots" aria-hidden="true"></div><b id="lt"></b></div></div><ul id="r" hidden></ul><div class="row" id="again" hidden><button id="replay" class="main">Play it again</button><button id="change">Change it</button></div>
+<p id="s">Your table stays on this device. Nothing is sent anywhere, and your saved maps are not touched. The example: <a href="https://data.worldbank.org/indicator/IT.NET.USER.ZS">World Bank</a>, share of people using the internet (CC BY 4.0), countries with a million people or more.</p></main>
+<script src="fence.js"></script><script src="story.js?v=1"></script>
+<script>
+'use strict';
+var TOUR = { name: '', own: true, key: null, scenes: [] };
+</script>
+<script src="tour.js?v=6"></script>
+<script>
+'use strict';
+(function () {
+  var T = null, made = null, h = function (t, a, x) { var e = document.createElement(t); Object.keys(a || {}).forEach(function (k) { e.setAttribute(k, a[k]); }); if (x !== undefined) e.textContent = x; return e; }, NS = 'http://www.w3.org/2000/svg';
+  function wrong(e) { $('err').textContent = e ? e.message : ''; $('err').hidden = !e; }
+  function off() { delete document.body.dataset.ready; made = null; }
+  function load(text, name) {
+    off(); wrong(null); $('opts').hidden = $('read').hidden = true;
+    try {
+      T = Story.read(text); var o = Story.plan(T, {}), r = Story.write(T, o), nm = r.facts.names; ['a', 'b'].forEach(function (k) { var s = $('o-' + k); s.textContent = ''; nm.forEach(function (x) { s.append(h('option', { value: x }, x)); }); s.value = o[k]; });
+      $('o-title').value = T.measure; $('o-measure').value = T.measure; $('o-one').value = T.one; $('o-many').value = T.many; $('o-line').value = o.line; $('l-line').firstChild.textContent = 'Count how many reach' + (T.unit ? ' (' + T.unit + ')' : '');
+      $('read').textContent = 'Read ' + (name || 'your table') + ': ' + r.facts.n + ' ' + T.many + ', ' + r.facts.years.join(', ') + '.' + (r.out ? ' ' + r.out + (r.out === 1 ? ' is' : ' are') + ' left out because a number is missing in one of those years.' : ''); $('read').hidden = false; $('opts').hidden = false; draw();
+    } catch (e) { T = null; wrong(e); }
+  }
+  /* the start page, drawn again after every change */
+  function draw() {
+    if (!T) return; var line = parseFloat($('o-line').value.replace(/[^\d.\-]/g, '')), o = { title: $('o-title').value.trim() || T.measure, measure: $('o-measure').value.trim() || T.measure, one: $('o-one').value.trim() || T.one, many: $('o-many').value.trim() || T.many, a: $('o-a').value, b: $('o-b').value }; if (isFinite(line)) o.line = line;
+    try { if (o.a === o.b) throw new Error('Pick two different ' + o.many + ' to follow.'); made = Story.write(T, o); wrong(null); } catch (e) { off(); wrong(e); return; }
+    TOUR = made.tour; TOUR.ended = function (stopped) { $('n').parentNode.hidden = true; $('again').hidden = false; if (stopped) change(); }; ready(); var F = made.facts, box = $('intro'), y0 = F.years[0], y1 = F.years[F.years.length - 1]; box.textContent = '';
+    box.append(h('h2', {}, 'One dot is one ' + o.one), h('p', {}, 'The farther right a dot sits, the higher its number (' + F.what + '). You will follow two of the ' + F.n + ':'));
+    var svg = document.createElementNS(NS, 'svg'), put = function (t, a, x) { var e = document.createElementNS(NS, t); Object.keys(a).forEach(function (k) { e.setAttribute(k, a[k]); }); if (x !== undefined) e.textContent = x; svg.append(e); }, X = function (v) { return 24 + 352 * (v - F.lo) / ((F.hi - F.lo) || 1); }; svg.setAttribute('viewBox', '0 0 400 158'); svg.setAttribute('role', 'img'); var said = [];
+    [[F.A, F.a, 50], [F.B, F.b, 116]].forEach(function (r) { var tint = TOUR.key ? (TOUR.key.find(function (k) { return k[0].toLowerCase() === F.group(r[0]).toLowerCase(); }) || ['', 0])[1] : 0, ink = 'var(--k' + tint + ')', p = X(r[1][0]), q = X(r[1][1]), d = q > p ? 1 : -1, words = r[0].name + ': ' + F.say(r[1][0]) + ' in ' + y0 + ', ' + F.say(r[1][1]) + ' in ' + y1; said.push(words); if (words.length > 50) words = r[0].name.slice(0, 22) + '\u2026: ' + F.say(r[1][0]) + ', then ' + F.say(r[1][1]);
+      put('path', { d: 'M24 ' + r[2] + 'H376', stroke: 'var(--m)', opacity: .5 }); if (Math.abs(q - p) > 30) put('path', { d: 'M' + (p + 11 * d) + ' ' + r[2] + 'H' + (q - 13 * d) + 'm' + -7 * d + ' -5 l' + 7 * d + ' 5 l' + -7 * d + ' 5', fill: 'none', stroke: ink, 'stroke-width': 2.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+      put('circle', { cx: p, cy: r[2], r: 9, fill: ink, 'fill-opacity': .4, stroke: ink }); put('circle', { cx: q, cy: r[2], r: 9, fill: ink }); put('text', { x: 14, y: r[2] - 20 }, words); });
+    put('text', { 'class': 'q', x: 14, y: 150 }, F.say(F.lo)); put('text', { 'class': 'q', x: 386, y: 150, 'text-anchor': 'end' }, F.say(F.hi)); svg.setAttribute('aria-label', said.join('. ')); box.append(svg);
+    if (TOUR.key) { box.append(h('h2', {}, F.thirds ? 'The color is where it started in ' + y0 : 'The color is its group'), h('div', { 'class': 'key' })); ready(); }
+    box.append(h('p', { style: 'margin-top:12px' }, 'It plays by itself. Back, Pause and Forward are always there.')); $('go').textContent = 'Start the tour (about ' + Math.round((LONG + 8) / 10) * 10 + ' seconds)'; $('n').textContent = 'Nothing moves until you tap Start.'; document.body.dataset.ready = 1;
+  }
+  function change() { delete document.body.dataset.done; $('again').hidden = $('c').hidden = true; $('go').hidden = false; $('p').value = 0; $('n').parentNode.hidden = false; $('n').textContent = 'Nothing moves until you tap Start.'; document.body.dataset.ready = 1; stale = true; scrollTo(0, 0); }
+  var stale = false;
+  $('go').onclick = function () { if (stale) { document.body.dataset.done = 1; stale = false; } run(); }; $('replay').onclick = function () { $('again').hidden = true; $('n').parentNode.hidden = false; run(); }; $('change').onclick = change;
+  ['title', 'measure', 'one', 'many', 'line'].forEach(function (k) { $('o-' + k).addEventListener('input', draw); });
+  /* picking the other one's name swaps the two */
+  [['a', 'b'], ['b', 'a']].forEach(function (k) { $('o-' + k[0]).addEventListener('change', function () { if (made && $('o-' + k[1]).value === this.value) $('o-' + k[1]).value = made.facts[k[0].toUpperCase()].name; draw(); }); });
+  var take = function (f) { if (!f) return; if (f.size > 2e7) { wrong(new Error('This file is over 20 MB. A tour shows at most 700 names, so a smaller table is enough.')); return; } f.text().then(function (t) { load(t, f.name); }, function () { wrong(new Error('This file could not be read.')); }); };
+  $('pick').onclick = function () { $('file').click(); }; $('file').onchange = function () { take(this.files[0]); this.value = ''; }; $('paste').onclick = function () { $('pbox').hidden = false; $('ptext').focus(); }; $('puse').onclick = function () { load($('ptext').value); };
+  $('try').onclick = function () { fetch('data/people-online.csv').then(function (r) { if (!r.ok) throw new Error(); return r.text(); }).then(function (t) { load(t, 'the example'); }).catch(function () { wrong(new Error('The example could not be loaded. Check your connection.')); }); };
+  $('drop').ondragover = function (e) { e.preventDefault(); this.classList.add('over'); }; $('drop').ondragleave = function () { this.classList.remove('over'); }; $('drop').ondrop = function (e) { e.preventDefault(); this.classList.remove('over'); take(e.dataTransfer.files[0]); };
+  window.MAKE = { load: load, facts: function () { return made && made.facts; } };
+})();
+</script></body></html>

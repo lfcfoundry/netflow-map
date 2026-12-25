@@ -8,6 +8,10 @@ Tested one browser at a time in Firefox 158.0, ungoogled-chromium 156.0.8078.79 
 
 ## December 25
 
+- The guided tours (2026.12.25.1722) keep the names you follow clear of the dots: each hangs above the picture on a thin line to its dot.
+- In the Alike tab's view of all years (2026.12.25.1722), the years stand clear of the dots and lines.
+- GIFs and videos made small for a target file size keep a readable name and color key: the key is a strip along the edge instead of a box over the map (2026.12.25.1722).
+- New sample page, Make your own tour: load a table of numbers over the years, pick two to follow, and it plays as a guided tour.
 - The guided tours tell something about every year while the years play, just as that year appears.
 - Export (2026.12.25.1501): under Advanced, type a target file size, such as 6 MB or 40 KB, and the GIF or video is made to fit at or under it.
 - In the Alike tab's view of all years (2026.12.25.1501), names no longer cover the year words.

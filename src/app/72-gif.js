@@ -51,7 +51,7 @@ function gifScene(item, o) {
   if (item.names !== undefined && item.names < 0.999) { if (item.names <= 0.01) sc.labels = []; else sc.labels.forEach(function (l) { l.a = (l.a === undefined ? 1 : l.a) * item.names; }); }
   return sc;
 }
-function gifCaption(ctx, sc, text, W, H) { NFMGifKey.drawCaption(ctx, sc, text, W, H, S.V.fmt.font); }
+function gifCaption(ctx, sc, text, W, H, readable, down) { NFMGifKey.drawCaption(ctx, sc, text, W, H, S.V.fmt.font, readable, down); }
 /** A few background workers (or one inline helper where workers are missing). Messages come back through pool.on(workerIndex, msg). */
 function gifPool(n) {
   var pool = { n: 0, ws: [], inflight: [], on: null, inline: false, close: function () { pool.ws.forEach(function (w) { try { w.terminate(); } catch (e) { /* gone */ } }); pool.ws = []; } };
@@ -100,7 +100,10 @@ async function gifFit(o, progress, stop) {
   var target = gifBytes(o.target), maxS = Math.min(3, Math.max(1, 2560 / o.size)), tries = 0, t0 = performance.now(), best = null, smallest = null;
   var opts = function (s, div) {
     var w = Math.max(64, Math.round(o.size * s / 2) * 2), c = Object.assign({}, o, { size: w, fps: Math.max(1, o.fps / div) });
-    if (w < 320) { c.legend = 'off'; c.caption = false; c.names = 'never'; }   /* words this small cannot be read and cost bytes */
+    if (w < o.size) c.readable = true;   /* shrunk to fit: the title and key are drawn larger for the picture's width */
+    if (w < 320) c.names = 'never';   /* names on the map are too small to read here and cost bytes */
+    if (w < 240) c.legend = 'off';
+    if (w < 128) c.caption = false;
     return c;
   };
   var run = async function (c) {
@@ -219,13 +222,13 @@ function makeGif(o, progress, stop) {
         var sc = gifScene(p, o); r.setScene(sc); r.draw({ k: view.k, tx: view.tx, ty: view.ty, invalidate: function () { /* still picture */ } });
         x.fillStyle = sc.theme.hex.bg; x.fillRect(0, 0, W, H);
         for (var i = 0; i < host.children.length; i++) x.drawImage(host.children[i], 0, 0);
-        if (o.legend !== 'off') drawKeyOn(x, sc, W, H, undefined, { pos: o.keyPos, full: o.legend === 'full' });
-        if (o.caption) gifCaption(x, sc, p.caption, W, H);
+        var taken = o.legend !== 'off' ? drawKeyOn(x, sc, W, H, undefined, { pos: o.keyPos, full: o.legend === 'full', readable: o.readable }) : 0;
+        if (o.caption) gifCaption(x, sc, p.caption, W, H, o.readable, taken);
         return x.getImageData(0, 0, W, H).data.buffer;
       };
       if (o.preview) {   /* one picture with the look applied, on the page (the person pressed a button and waits for one picture) */
         return NFMGifFx.initWasm().then(async function () { var pb = renderItem(plan[0]), pa = new Uint8ClampedArray(pb);
-          if (o.twin) { var tj = gifDrawJob(Object.assign({}, o, { preview: false, drawWorkers: true }), [plan[0]], W, H, view), tp = tj && gifDrawPool(tj); if (tp) { await tp.ready(); var wb = await tp.draw(plan[0]); tp.close(); if (wb) { x.putImageData(new ImageData(new Uint8ClampedArray(wb), W, H), 0, 0); var ksc = gifScene(plan[0], o); if (o.legend !== 'off') drawKeyOn(x, ksc, W, H, undefined, { pos: o.keyPos, full: o.legend === 'full' }); if (o.caption) gifCaption(x, ksc, plan[0].caption, W, H); wb = x.getImageData(0, 0, W, H).data.buffer; } } try { rend.destroy(); } catch (e) { /* gone */ } host.remove(); return { twin: true, page: pb, worker: wb || null, w: W, h: H }; }   /* test only: the same picture drawn here and in a drawing worker */
+          if (o.twin) { var tj = gifDrawJob(Object.assign({}, o, { preview: false, drawWorkers: true }), [plan[0]], W, H, view), tp = tj && gifDrawPool(tj); if (tp) { await tp.ready(); var wb = await tp.draw(plan[0]); tp.close(); if (wb) { x.putImageData(new ImageData(new Uint8ClampedArray(wb), W, H), 0, 0); var ksc = gifScene(plan[0], o); var taken = o.legend !== 'off' ? drawKeyOn(x, ksc, W, H, undefined, { pos: o.keyPos, full: o.legend === 'full', readable: o.readable }) : 0; if (o.caption) gifCaption(x, ksc, plan[0].caption, W, H, o.readable, taken); wb = x.getImageData(0, 0, W, H).data.buffer; } } try { rend.destroy(); } catch (e) { /* gone */ } host.remove(); return { twin: true, page: pb, worker: wb || null, w: W, h: H }; }   /* test only: the same picture drawn here and in a drawing worker */
           NFMGifFx.apply(pa, W, H, filt); x.putImageData(new ImageData(pa, W, H), 0, 0); var png = out.toDataURL('image/png'); try { rend.destroy(); } catch (e) { /* gone */ } host.remove(); return { png: png, w: W, h: H }; });
       }
       var pool = gifPool(useFilter ? gifWorkerCount() : 1), waits = {}, nid = 1, total = plan.length + keys.length, done = 0, failed = null;
@@ -259,8 +262,8 @@ function makeGif(o, progress, stop) {
         return dpool.draw(p).then(function (buf) {
           var tc = performance.now();
           x.putImageData(new ImageData(new Uint8ClampedArray(buf), W, H), 0, 0);
-          if (o.legend !== 'off') drawKeyOn(x, keySc, W, H, undefined, { pos: o.keyPos, full: o.legend === 'full' });
-          if (o.caption) gifCaption(x, keySc, p.caption, W, H);
+          var taken = o.legend !== 'off' ? drawKeyOn(x, keySc, W, H, undefined, { pos: o.keyPos, full: o.legend === 'full', readable: o.readable }) : 0;
+          if (o.caption) gifCaption(x, keySc, p.caption, W, H, o.readable, taken);
           var gb = x.getImageData(0, 0, W, H).data.buffer; dpool.mainMs = (dpool.mainMs || 0) + performance.now() - tc; dpool.mainN = (dpool.mainN || 0) + 1; return gb;
         });
       };

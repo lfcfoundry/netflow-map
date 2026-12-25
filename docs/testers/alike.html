@@ -17,7 +17,7 @@
 'use strict';
 var BYRD = 'Robert Byrd (D-WV)', COLLINS = 'Susan Collins (R-ME)', BOTH = [BYRD, COLLINS], slow = [], turned, SEN = ['senate60', 470, '470 senators', 'Comparing 470 senators, 110,215 pairs…'], HOUSE = ['house15', 363, '363 House members', 'Comparing 363 House members, 65,703 pairs…'];
 /* Each scene: n (its name), s (seconds), pose (where the app stands when it starts, used when it is reached with Back or Forward), checks (what it measures) and run. */
-var TOUR = { key: [['Democrat', 0], ['Republican', 4], ['Independent', 7]], name: 'Senate votes guided benchmark', first: ['One dot for every senator', 'Placed by how they voted.'], last: ['The middle emptied out', 'Senators in the middle: 42 of 101 in 1971, 1 of 103 today. The party averages: 40 points apart in 1977, 93 today.'],
+var TOUR = { opened: function () { N.alike.onlyPicked(true); }, key: [['Democrat', 0], ['Republican', 4], ['Independent', 7]], name: 'Senate votes guided benchmark', first: ['One dot for every senator', 'Placed by how they voted.'], last: ['The middle emptied out', 'Senators in the middle: 42 of 101 in 1971, 1 of 103 today. The party averages: 40 points apart in 1977, 93 today.'],
   scenes: [
     { n: '1965.', s: 13, pose: { ex: SEN, view: 'line', at: 0 }, run: async function () {
       tell('Each dot is a senator', 'Far left: always voted with the Democrats. Far right: always with the Republicans. In 1965 the colors mix.'); await sl(6000);
@@ -56,4 +56,4 @@ var TOUR = { key: [['Democrat', 0], ['Republican', 4], ['Independent', 7]], name
       await scene('House, 2D zooming', async function () { D.querySelector('.fam').click(); await sl(2600); D.querySelector('.alk-foot button').click(); await sl(900); }); tap('.alk-tabs button', '3D'); await scene('House, 3D turning and zooming', async function () { await sl(1200); await turn(3000); D.querySelector('.fam').click(); tell('Zoomed in on one group', 'The House members who voted most alike.'); await turn(3000); }); } }
   ] };
 </script>
-<script src="tour.js?v=5"></script></body></html>
+<script src="tour.js?v=6"></script></body></html>
