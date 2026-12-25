@@ -4,6 +4,32 @@ Copyright (c) 2026 LFC Foundry. MIT License.
 
 What changed in each build, newest first, for developers, in three depths: Quick (what changed and whether saved files, saved layouts or settings are affected), Details (where it lives, numbers with the browser named) and Deep (design reasons, tests, what was tried). People who use the app read CHANGELOG.md. Builds are stamped `year.month.day.HHMM` (US Eastern). Builds before 2026.10.26 are backfilled from the build log; their Details give the browsers each build was tested in, and docs/BENCHMARKS.md holds the measurements.
 
+## 2026.12.25.1722 · Readable small files, names clear of the dots
+
+### Quick
+A GIF or video shrunk to fit a target file size keeps a name and color key that can be read. In the tours, followed names and year words no longer lie on dots or lines.
+
+### Details
+- `src/gifkey.js`: `drawStrip` draws the groups in one or two lines along the edge; groups that don't fit become "+ N", a color ramp keeps its two ends. The state name is drawn larger, smaller again if it would not fit across. With the key along the top, the name goes to the bottom, so it covers neither the key nor the map.
+- `src/app/72-gif.js`: names on the map from 320 pixels wide, the key from 240, the state name from 128.
+- Without a target the file is the same as before, byte for byte (Chromium 156, 4 states).
+- `src/app/38-lineup.js`: with `onlyPicked` on (the tour pages), `flagged` hangs the followed names on two lanes above the stacks, each with a line down to its dot. Lanes and sides are picked so that no line runs through a name. A followed dot stands on top of its stack. In the view of all years a name stands below the last row, or above everything when its line ended earlier.
+- Year words: `free` finds how far dots, lines and averages reach beside each row, and the word stands left of that. A third of the years are looked up each frame, the rest glide.
+- `N.alike.under()` counts the dots under those names and years; the browser test wants 0.
+
+## Make your own tour, December 25: a sample page
+
+### Quick
+`docs/testers/make-tour.html` turns a table into a guided tour in the live app. Only `docs/testers` changed; the app is still 2026.12.25.1501.
+
+### Details
+- `story.js` reads the table (one row per name and year, or one column per year), picks up to seven years, two names to follow and a round number to count against, and writes the scenes. Every number in the words is counted from the table. `test/story.test.js` counts them again from the file.
+- `tour.js` takes a graph from the page (`TOUR.graph`) in place of a built-in example, can be played again, and shows no benchmark results when `TOUR.own` is set. `ready()` reads the scenes, so they can change while the page is open.
+- Groups come from the table. Without them, the color shows where each dot started: highest, middle or lowest third.
+- Shares are named ", %" and not "(%)", because the app shades the middle half of a "(%)" column, which the words don't speak of.
+- Names without a number in every year shown are left out, and the page says how many. At most 700 names.
+- Example table: World Bank, people using the internet, every second year, countries with a million people or more (CC BY 4.0).
+
 ## Tours, December 25: words arrive with their year
 
 ### Quick

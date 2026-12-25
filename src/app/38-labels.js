@@ -139,5 +139,5 @@ function NamePlates(opt) {
     });
     tally.shown = on;
   }
-  return { draw: draw, wide: function (q, o) { return measure(q, o).w; }, clear: function () { live.clear(); pace.clear(); were.clear(); }, tally: tally, shown: function () { return Array.from(live).filter(function (x) { return x[1].want; }).map(function (x) { return x[0]; }); } };
+  return { draw: draw, split: split, wide: function (q, o) { return measure(q, o).w; }, clear: function () { live.clear(); pace.clear(); were.clear(); }, tally: tally, shown: function () { return Array.from(live).filter(function (x) { return x[1].want; }).map(function (x) { return x[0]; }); } };
 }
