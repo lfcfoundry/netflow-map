@@ -30,7 +30,7 @@ var TOUR = { key: [['Democrat', 0], ['Republican', 4], ['Independent', 7]], name
     { n: 'a second senator.', s: 7, pose: { ex: SEN, view: 'line', at: 6, follow: [BYRD] }, run: async function () {
       N.alike.follow(BOTH); tell('2001: now also follow Susan Collins', 'A Republican from Maine, with the Democrats on 34% of votes. That is inside the gray middle.'); await sl(7000); } },
     { n: 'two paths.', s: 8, checks: ['Line up, sliding on'], pose: { ex: SEN, view: 'line', at: 6, follow: BOTH }, run: async function () {
-      tell('2007: Byrd has left the middle', 'From 71% with the Democrats in 1965 to 90% now. Collins stands almost exactly at the center: 51%.'); await scene('Line up, sliding on', async function () { slide(7); await sl(7500); }); } },
+      tell('2007: Byrd has left the middle', 'From 71% with the Democrats in 1965, the pale dot, to 90% now. Collins stands almost exactly at the center: 51%.'); await scene('Line up, sliding on', async function () { slide(7); await sl(7500); }); } },
     { n: 'today.', s: 13, checks: ['Line up, playing to today'], pose: { ex: SEN, view: 'line', at: 7, follow: BOTH }, run: async function () {
       tell('Who is still in the middle?', 'Byrd served until 2010. Keep an eye on Collins.'); await scene('Line up, playing to today', async function () { tap('#tab-alike .alk-years button', 'Play'); await till(function () { return N.alike.state().at >= 10; }, 60000); await sl(600); });
       tell('2025: only 1 is left', 'Susan Collins. In 1971 there were 42.'); await sl(5000); } },

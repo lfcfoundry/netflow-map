@@ -20,10 +20,10 @@ var TOUR = { name: 'World families guided benchmark', key: ['Europe and Central 
       tell('1963: big families nearly everywhere', 'In 108 of 159 countries, a woman had 5 children or more. They are the tall group on the right.'); await sl(6500);
       N.alike.follow(BOTH); tell('Two to remember: South Korea and Chad', '5.3 and 6.3 children per woman in 1963. They start close together.'); await sl(6500); } },
     { n: 'families get smaller.', s: 17, checks: ['Line up, playing the years'], pose: { ex: FAM, view: 'line', metric: KIDS, at: 0, follow: BOTH }, run: async function () {
-      tell('Now watch the dots slide left', 'Left means fewer children. In 1963, 108 countries had 5 or more.');
+      tell('Now watch the dots slide left', 'Left means fewer children. The pale dots stay behind, where South Korea and Chad were in 1963.');
       await scene('Line up, playing the years', async function () { tap('#tab-alike .alk-years button', 'Play'); var said = 0; await till(function () { var a = N.alike.state().at; if (a >= 2 && !said) { said = 1; tell('1983: down to 71 countries', 'That is how many still had 5 children or more per woman. It was 108.'); } if (a >= 4 && said === 1) { said = 2; tell('2003: down to 36 countries', 'It was 108 in 1963, and 71 in 1983.'); } return a >= 6; }, 60000); await sl(600); }); } },
     { n: '2023.', s: 14, pose: { ex: FAM, view: 'line', metric: KIDS, at: 6, follow: BOTH }, run: async function () {
-      tell('Sixty years later, far apart', 'South Korea slid from 5.3 to 0.7, the fewest of all. Chad went only from 6.3 to 6.1.'); await sl(7500);
+      tell('Sixty years later, far apart', 'The lines show the way from 1963. South Korea slid from 5.3 to 0.7. Chad rose past 7 and came back to 6.1.'); await sl(7500);
       tell('2023: only 7 countries are left', 'That still have 5 or more. All 7 are orange: Sub-Saharan Africa, the part of Africa south of the Sahara desert.'); await sl(6000); } },
     { n: 'all years at once.', s: 8, checks: ['All years, rising into 3D'], pose: { ex: FAM, view: 'line', metric: KIDS, at: 6, follow: BOTH }, run: async function () {
       tell('Their whole paths', 'Each row is one year: 1963 at the top, 2023 at the bottom. The two dark lines are South Korea and Chad.'); await scene('All years, rising into 3D', async function () { tap('#tab-alike .alk-years button', 'All years'); await sl(7500); }); } },
@@ -37,7 +37,7 @@ var TOUR = { name: 'World families guided benchmark', key: ['Europe and Central 
       if (N.alike.state().every) await cut(async function () { tap('#tab-alike .alk-years button', 'One year'); slideNow(0); metric(LIFE); await sl(1300); said(); }); else said(); await sl(7500); } },
     { n: 'sixty more years.', s: 24, checks: ['Longer lives, playing the years'], pose: { ex: FAM, view: 'line', metric: LIFE, at: 0, follow: BOTH }, run: async function () {
       tell('Now watch the dots slide right', 'Right means longer lives. In 1963, only 18 countries reached 70 years on average.'); await scene('Longer lives, playing the years', async function () { tap('#tab-alike .alk-years button', 'Play'); await till(function () { return N.alike.state().at >= 6; }, 60000); await sl(600); });
-      tell('2023: 104 countries reach 70 years', 'South Korea went from 55 years to 83. Chad went from 40 to 55: longer lives there too.'); await sl(7000); } }
+      tell('2023: 104 countries reach 70 years', 'From its pale dot, South Korea went from 55 years to 83. Chad went from 40 to 55: longer lives there too.'); await sl(7000); } }
   ] };
 </script>
 <script src="tour.js?v=3"></script></body></html>

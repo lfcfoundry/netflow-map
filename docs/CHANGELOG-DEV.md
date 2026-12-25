@@ -4,6 +4,27 @@ Copyright (c) 2026 LFC Foundry. MIT License.
 
 What changed in each build, newest first, for developers, in three depths: Quick (what changed and whether saved files, saved layouts or settings are affected), Details (where it lives, numbers with the browser named) and Deep (design reasons, tests, what was tried). People who use the app read CHANGELOG.md. Builds are stamped `year.month.day.HHMM` (US Eastern). Builds before 2026.10.26 are backfilled from the build log; their Details give the browsers each build was tested in, and docs/BENCHMARKS.md holds the measurements.
 
+## 2026.12.25.1218 · Ghosts of the first year, and steadier movement in Firefox
+
+### Quick
+No format change, no new setting.
+
+### Details
+Ghosts (`src/app/38-lineup.js`): in one year's view, a picked or followed item leaves a pale ringed dot with its first year, and a line of the way it came. Side to side is true to the scale; up and down is spread by the distance traveled, with a low arch, so that standing still draws no drop. Other names keep off a ghost, picked names may pass.
+`ChipPen` (`src/app/37-softpaint.js`), Firefox on a computer only: all dots, rings, lines and flat shapes of a moving Alike picture go to the graphics card in one list and one WebGL call, on a layer behind the canvas, which keeps the words. It answers to the same calls as the soft painter.
+`painter` watches the gaps between pictures: when 12 of 40 in a row are longer than one and a half beats although the page needed under 9 ms, the chip painter is put away until the page is opened again, and the canvas draws without the card (`willReadFrequently`). The same happens without WebGL. `NFM.alike.state().pen` and the tours' results say which way was used.
+The Grid keeps the graphics-card canvas: it only moves a few large pictures.
+Soft painter (WebKit on Linux): a round-ended line of several pieces gets its round ends only at its two ends, so a see-through line has no dark joints.
+
+### Numbers
+Firefox 158 with the graphics-card canvas on, 1536 x 820 at 1.25, on a machine where the processor does the card's work. Families tour, 2026.12.25.1111: 6 of 16 checks failed, slowest 5% of pictures 19 to 29 FPS. This build, which put the chip painter away there: 1 of 16 failed (rising into 3D, 30 FPS), the others 58 FPS. The canvas without the card alone, three runs: 0, 1 and 4 failed.
+The page's own work per picture, Senate, turning in 3D: about 3.8 ms with the chip painter, 8 to 10 ms without the card.
+WebKitGTK 2.54.5, whole families tour, two runs each: level with 2026.12.25.1111 (slowest 5% about 35 FPS on average in both; playing the years 42 against 45, rising into 3D 31 against 28).
+Chip painter against the plain canvas, still pictures: 99.91% (network), 99.94% (one year) and 99.96% (all years) match.
+
+### Deep
+A picture of a thousand small moving outlines made Firefox skip pictures on a graphics-card canvas while the script needed 1 to 5 ms, so only the gaps between pictures show the fault. Tried and left out: cached words, one stroke for each item, copies of ready dots with turned bars. On the test machine even an empty WebGL layer of this size skips pictures, so the speed of the chip painter must be judged on a real card.
+
 ## 2026.12.25.1111 · No claims that are only chance
 
 ### Quick

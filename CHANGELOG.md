@@ -8,6 +8,8 @@ Tested one browser at a time in Firefox 158.0, ungoogled-chromium 156.0.8078.79 
 
 ## December 25
 
+- In the Alike tab's Line up view (2026.12.25.1218), a picked or followed item leaves a pale ghost where it started, with the year, and a line shows the way it came.
+- In Firefox on a computer (2026.12.25.1218), the Alike pictures move more evenly, most of all in 3D.
 - Line up the pattern (2026.12.25.1111) no longer announces a pattern when numbers only bounce or sway by chance. Every real pattern in our tests is still found.
 - The Alike grid (2026.12.25.1111) now says so when the items do not fall into clear families, instead of always naming a number of families.
 - The Alike pictures are faster in WebKitGTK (2026.12.25.0302): the Senate map opens in 1.6 seconds instead of 5.6, the House map in 1.3 instead of 5.6, and moving pictures run at 36 to 48 FPS where they had 26 to 48.
