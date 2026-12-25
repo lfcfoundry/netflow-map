@@ -12,7 +12,7 @@ var TOUR = { key: [['Democrat', 0], ['Republican', 4], ['Independent', 7]], name
   story: async function () {
     var t1, z, slow = [], turned;
     step('1965.'); loading('Comparing 470 senators, 110,215 pairs\u2026', true); await example('senate60', 470, '470 senators'); await till(function () { return filled(shown()) > 24; }); checkKey(); await sl(150); loaded(); await sl(500);
-    tell('Each dot is a senator', 'Far left: always voted with the Republicans. Far right: always with the Democrats. In 1965 the colors mix.'); await sl(6500);
+    tell('Each dot is a senator', 'Far left: always voted with the Democrats. Far right: always with the Republicans. In 1965 the colors mix.'); await sl(6500);
     step('the crowded middle.'); tell('1971: 42 of 101 were in the middle', 'Many were Southern Democrats who often sided with Republicans, or Northeastern Republicans who often sided with Democrats.');
     await scene('Line up, sliding', async function () { slide(1); await sl(6000); });
     step('the middle empties.'); tell('Now watch the gray middle', 'In 1965, 20 of the 22 Southern senators were Democrats. As those seats turn Republican, each party has fewer members in between.');

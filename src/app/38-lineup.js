@@ -6,7 +6,9 @@ function LineUp(o) {
   /* o: { n, name(i), tint(i), hue(k), on(i) (meets the conditions), groups() [[name, tint]], word } */
   var D = null, t = 0, goT = null, goA = 0, goU = 0, run = 0, V = null, Qv = null, all = 0, wantAll = false, yaw = 0, tilt = .8, home = false, play = false, waitT = 0, last = 0, fitKey = '', G = null, marks = [], spots = [], names = NamePlates(), FACE = 'px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif', middleNow = 0;
   var ease = function (u) { return u * u * (3 - 2 * u); }, clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); }, mix = function (a, b, u) { return a + (b - a) * u; };
-  /** d: { layers: [{ name, v: Float64Array (NaN for none) }], lo, hi, percent, say(v), title } */
+  /* 0 at the left edge, 1 at the right; flip puts the high numbers on the left */
+  function pos(v) { var u = (v - D.lo) / (D.hi - D.lo); return D.flip ? 1 - u : u; }
+  /** d: { layers: [{ name, v: Float64Array (NaN for none) }], lo, hi, percent, say(v), title, sides: [[name, tint], [name, tint]] when the two ends stand for two groups, flip } */
   function data(d) { var was = D && D.layers.length; D = d; fitKey = ''; if (was !== d.layers.length) { t = 0; goT = null; all = 0; wantAll = false; } t = Math.min(t, d.layers.length - 1); names.clear(); }
   function redo() { fitKey = ''; }
   function meanOf(k, l) { var s = 0, c = 0, v = D.layers[l].v; for (var i = 0; i < o.n; i++) if (o.tint(i) === k && v[i] === v[i] && o.on(i)) { s += v[i]; c++; } return c ? [s / c, c] : null; }
@@ -14,12 +16,12 @@ function LineUp(o) {
   function roomy(W, high, L) { for (var d = 24; d > 11; d--) { var bins = Math.max(8, Math.floor(W / d)), top = L.reduce(function (m, y) { var c = new Int32Array(bins); for (var i = 0; i < o.n; i++) if (y.v[i] === y.v[i]) m = Math.max(m, ++c[slot(y.v[i], bins)]); return m; }, 0); if (top * d <= high) return d; } return 11; }
   /* where every dot stands in every year: a column by value, a place in the stack by group and value */
   function fit(w, h, phone) {
-    var k = w + '|' + h + '|' + phone; if (k === fitKey) return; fitKey = k; var side = phone ? 20 : 44, W = w - 2 * side, top = phone ? 66 : 74, floor = h - (phone ? 66 : 72), high = floor - top, L = D.layers, d = phone ? 11 : roomy(W, high, L), bins = Math.max(8, Math.floor(W / d));
-    G = { side: side, W: W, floor: floor, high: high, d: d, bins: bins, tall: 1, long: clamp(1.15 * W / high * .9, 1.2, 2.1), x: [], y: [], rise: [], mean: [], mid: [] };
+    var k = w + '|' + h + '|' + phone; if (k === fitKey) return; fitKey = k; var side = phone ? 20 : 44, W = w - 2 * side, top = phone ? 66 : 74, low = D.sides && w < 700 ? 17 : 0, floor = h - (phone ? 66 : 72) - low, high = floor - top, L = D.layers, d = phone ? 11 : roomy(W, high, L), bins = Math.max(8, Math.floor(W / d));
+    G = { low: low, side: side, W: W, floor: floor, high: high, d: d, bins: bins, tall: 1, long: clamp(1.15 * W / high * .9, 1.2, 2.1), x: [], y: [], rise: [], mean: [], mid: [] };
     L.forEach(function (y, l) {
       var x = new Float32Array(o.n).fill(-1), s = new Float32Array(o.n), at = [], cnt = new Int32Array(bins), m = 0, m0 = 1; for (var i = 0; i < o.n; i++) if (y.v[i] === y.v[i]) at.push(i);
-      at.sort(function (a, b) { return (o.on(b) - o.on(a)) || o.tint(a) - o.tint(b) || y.v[a] - y.v[b]; }).forEach(function (i) { var b = slot(y.v[i], bins); if (cnt[b] >= m0) m0 = cnt[b] + 1; x[i] = (b + .5) / bins; s[i] = cnt[b]++; var u = (y.v[i] - D.lo) / (D.hi - D.lo); if (u > .25 && u < .75 && o.on(i)) m++; });
-      G.x.push(x); G.y.push(s); G.rise.push(Math.min(G.d, high / m0)); G.tall = Math.max(G.tall, m0); G.mid.push([m, at.filter(o.on).length]); G.mean.push(o.groups().map(function (g) { var q = meanOf(g[1], l); return q && (q[0] - D.lo) / (D.hi - D.lo); }));
+      at.sort(function (a, b) { return (o.on(b) - o.on(a)) || o.tint(a) - o.tint(b) || y.v[a] - y.v[b]; }).forEach(function (i) { var b = slot(y.v[i], bins); if (cnt[b] >= m0) m0 = cnt[b] + 1; x[i] = (b + .5) / bins; s[i] = cnt[b]++; var u = pos(y.v[i]); if (u > .25 && u < .75 && o.on(i)) m++; });
+      G.x.push(x); G.y.push(s); G.rise.push(Math.min(G.d, high / m0)); G.tall = Math.max(G.tall, m0); G.mid.push([m, at.filter(o.on).length]); G.mean.push(o.groups().map(function (g) { var q = meanOf(g[1], l); return q && pos(q[0]); }));
     });
   }
   /* What is drawn glides after what was worked out: when a condition changes the stacks, every dot, average and count slides to its new place instead of jumping there. */
@@ -34,7 +36,7 @@ function LineUp(o) {
     if (hot >= 0) V.hot = hot; V.dim = to(V.dim, hot >= 0 ? 1 : 0, .01); if (!V.dim) V.hot = -1;
     V.tall = to(V.tall, G.tall, .02); for (i = 0; i < o.n; i++) V.on[i] = to(V.on[i], o.on(i) ? 1 : 0, .01); return mv;
   }
-  function slot(v, bins) { return clamp(Math.floor((v - D.lo) / (D.hi - D.lo) * bins), 0, bins - 1); }
+  function slot(v, bins) { return clamp(Math.floor(pos(v) * bins), 0, bins - 1); }
   /* all years: a spot on the floor (x from 0 to 1, layer l, height up) seen from the turned and tilted camera */
   function view3(x, l, up, w, h) {
     var n = D.layers.length, deep = n > 1 ? (l / (n - 1) - .5) : 0, half = G.W / 2 * .93, X = (x - .5) * 2 * half, Z = -deep * G.high * G.long, cy = Math.cos(yaw), sy = Math.sin(yaw), x1 = X * cy + Z * sy, z1 = Z * cy - X * sy, ct = Math.cos(tilt), st = Math.sin(tilt), y1 = up * ct + z1 * st, z2 = z1 * ct - up * st, p = 1 / Math.max(.4, 1 + z2 / (G.W * 3.4));
@@ -81,27 +83,28 @@ function LineUp(o) {
     }
     marks.forEach(function (m) { var me = m[4] === hot; c.globalAlpha = m[3] * (me ? 1 : 1 - .7 * dim); c.fillStyle = o.hue(o.tint(m[4])); c.beginPath(); c.arc(m[0], m[1], me ? m[2] + (m[2] * .5 + 1) * dim : m[2], 0, 7); c.fill(); if (!me && g < .5 && m[2] > 3) { c.lineWidth = 1; c.strokeStyle = co.bg; c.stroke(); } if (me) { c.globalAlpha = dim; c.lineWidth = 2; c.strokeStyle = co.fg; c.stroke(); } });
     /* the averages: a flag under the dots for one year, a thick line through all of them */
-    var small = phone ? 12 : 13.5; c.textBaseline = 'middle'; c.lineJoin = 'round';
+    var small = phone ? 12 : 13.5, low = G.low; c.textBaseline = 'middle'; c.lineJoin = 'round';
     var text = function (str, x, y, al, ink, font, align) { if (al < .02) return; c.globalAlpha = al; c.font = font; c.textAlign = align || 'center'; c.lineWidth = 4; c.strokeStyle = co.bg; c.strokeText(str, x, y); c.fillStyle = ink; c.fillText(str, x, y); };
     var flags = [];
     av.forEach(function (A, z) {
       var gr = A.g, ink = o.hue(gr[1]), m0 = A.mean[a], m1 = A.mean[b], here = mix(A.ma[a], A.ma[b], f);
       if (g > .02) { c.strokeStyle = ink; c.lineWidth = 3.5; c.lineCap = 'round'; var q0 = null; for (l = 0; l < L; l++) { if (A.mean[l] === null) { q0 = null; continue; } var q = view3(A.mean[l], l, 0, w, h); if (q0) { c.globalAlpha = .95 * g * Math.min(A.ma[l], A.ma[l - 1]); if (c.globalAlpha > .01) { c.beginPath(); c.moveTo(sx(q0[0]), sy(q0[1])); c.lineTo(sx(q[0]), sy(q[1])); c.stroke(); } } q0 = q; } c.lineCap = 'butt'; }
-      if (m0 === null && m1 === null || one < .02 || z > 1) return; var seen, m = m0 === null ? m1 : m1 === null ? m0 : mix(m0, m1, f), x = sx(px(m)), y = sy(G.floor), str = gr[2] + ' ' + D.say(D.lo + m * (D.hi - D.lo)); seen = one * here; c.globalAlpha = seen; c.fillStyle = ink; c.beginPath(); c.moveTo(x, y + 3); c.lineTo(x - 6, y + 12); c.lineTo(x + 6, y + 12); c.fill(); c.font = '700 ' + small + FACE; flags.push({ x: x, w: c.measureText(str).width / 2, str: str, seen: seen, ink: ink });
+      if (m0 === null && m1 === null || one < .02 || z > 1) return; var seen, m = m0 === null ? m1 : m1 === null ? m0 : mix(m0, m1, f), x = sx(px(m)), y = sy(G.floor), str = gr[2] + ' ' + (D.sides ? D.say(100 * (gr[2] === D.sides[0][0] ? 1 - m : gr[2] === D.sides[1][0] ? m : Math.max(m, 1 - m))) + (gr[2] === D.sides[0][0] || gr[2] === D.sides[1][0] ? '' : ' with ' + D.sides[m > .5 ? 1 : 0][0]) : D.say(D.lo + (D.flip ? 1 - m : m) * (D.hi - D.lo))); seen = one * here; c.globalAlpha = seen; c.fillStyle = ink; c.beginPath(); c.moveTo(x, y + 3); c.lineTo(x - 6, y + 12); c.lineTo(x + 6, y + 12); c.fill(); c.font = '700 ' + small + FACE; flags.push({ x: x, w: c.measureText(str).width / 2, str: str, seen: seen, ink: ink });
     });
     /* two averages close together: their words move apart instead of covering each other */
     flags.sort(function (p, q) { return p.x - q.x; }).forEach(function (p) { p.at = clamp(p.x, p.w + 4, w - p.w - 4); }); if (flags.length > 1) { var p0 = flags[0], p1 = flags[1], lap = p0.at + p0.w + 12 - (p1.at - p1.w); if (lap > 0) { p0.at -= lap / 2; p1.at += lap / 2; var off = Math.max(0, p0.w + 4 - p0.at) - Math.max(0, p1.at - (w - p1.w - 4)); p0.at += off; p1.at += off; } }
     flags.forEach(function (p) { text(p.str, p.at, sy(G.floor) + 21, p.seen, p.ink, '700 ' + small + FACE); });
-    tick.forEach(function (v) { var u = (v - D.lo) / (D.hi - D.lo); text(D.say(v), clamp(sx(px(u)), 14, w - 14), h - (phone ? 27 : 28), one, co.muted, (small - 1) + FACE); });
+    tick.forEach(function (v) { text(D.say(D.sides ? Math.max(v, 100 - v) : v), clamp(sx(px(pos(v))), 14, w - 14), h - (phone ? 27 : 28) - low, one, co.muted, (small - 1) + FACE); });
     text(D.title, w / 2, h - 10, 1, co.muted, (small - 1) + FACE);
+    if (D.sides) { text('\u2190 With ' + D.sides[0][0], 10, h - 10 - low, 1, o.hue(D.sides[0][1]), '700 ' + small + FACE, 'left'); text('With ' + D.sides[1][0] + ' \u2192', w - 10, h - 10 - low, 1, o.hue(D.sides[1][1]), '700 ' + small + FACE, 'right'); }   /* the two ends say whose side they are */
     /* the year, and how many are in the middle */
     var yr = D.layers[cur].name, head = phone ? 30 : 38; if (yr) text(yr, 10, 24, one, co.fg, '800 ' + head + FACE, 'left');
-    var mid = Math.round(mix(G.mid[a][0], G.mid[b][0], f)), of = Math.round(mix(G.mid[a][1], G.mid[b][1], f)); middleNow = mid; if (D.percent) text(mid + ' of ' + of + ' between 25% and 75%', 11, head + 18, one, co.fg, '600 ' + small + FACE, 'left');
+    var mid = Math.round(mix(G.mid[a][0], G.mid[b][0], f)), of = Math.round(mix(G.mid[a][1], G.mid[b][1], f)); middleNow = mid; if (D.percent) text(mid + ' of ' + of + (D.sides ? ' in the gray middle' : ' between 25% and 75%'), 11, head + 18, one, co.fg, '600 ' + small + FACE, 'left');
     if (g > .3) { var jump = Math.max(1, Math.round(L / (phone ? 6 : 11))); for (l = 0; l < L; l++) if (l === L - 1 || l % jump === 0 && l < L - jump * .6) { var ql = view3(-.03, l, 0, w, h), qr = view3(1.03, l, 0, w, h), left = ql[0] < qr[0] ? ql : qr; text(D.layers[l].name, clamp(sx(left[0]), 18, w - 18), sy(left[1]) - 8, (g - .3) / .7, co.fg, '700 ' + (small - 1) + FACE); } }
     /* names: whoever stands farthest from their own group, toward the other one; in the view of all years, only the picked one */
     var list = [], v = D.layers[cur].v, dots = [], M = G.mean[cur]; marks.forEach(function (m) { if (m[3] > .3) dots.push([m[0], m[1], m[2], m[4]]); });
     marks.forEach(function (m) {
-      var i = m[4], p = 0; if (i === s.hot) { if (g > .5 && m[5] !== lastYear(i)) return; p = 2000; } else { if (s.only || g > .02 || !o.on(i) || v[i] !== v[i]) return; var own = groups.findIndex(function (z) { return z[1] === o.tint(i); }); if (groups.length >= 2 && own >= 0 && own < 2) { var u = (v[i] - D.lo) / (D.hi - D.lo), far = Math.abs(u - M[own]) / Math.max(.08, Math.abs(M[own] - M[1 - own])); if ((u - M[own]) * (M[1 - own] - M[own]) > 0 && far > .2) p = 100 * far; } else if (groups.length < 2) { var u2 = G.x[cur][i]; p = 60 * Math.abs(u2 - .5) * 2; if (G.y[cur][i] > 0) p = 0; } }
+      var i = m[4], p = 0; if (i === s.hot) { if (g > .5 && m[5] !== lastYear(i)) return; p = 2000; } else { if (s.only || g > .02 || !o.on(i) || v[i] !== v[i]) return; var own = groups.findIndex(function (z) { return z[1] === o.tint(i); }); if (groups.length >= 2 && own >= 0 && own < 2) { var u = pos(v[i]), far = Math.abs(u - M[own]) / Math.max(.08, Math.abs(M[own] - M[1 - own])); if ((u - M[own]) * (M[1 - own] - M[own]) > 0 && far > .2) p = 100 * far; } else if (groups.length < 2) { var u2 = G.x[cur][i]; p = 60 * Math.abs(u2 - .5) * 2; if (G.y[cur][i] > 0) p = 0; } }
       if (p) list.push({ id: i, x: m[0], y: m[1], r: m[2], p: p, text: o.name(i), ink: o.hue(o.tint(i)), big: p >= 1000, sides: m[0] < w * .55 ? [0, 2] : [1, 2], hold: goT === null || p >= 1000 || Math.abs(t - Math.round(t)) < .1, speed: 0, busy: 3 });
     });
     list.sort(function (p, q) { return q.p - p.p; }); if (names.draw(c, list.slice(0, 40), { w: w, h: G.floor + 4, dpr: s.dpr, now: s.now, phone: phone, fg: co.fg, bg: co.bg, cap: phone ? 6 : 12, dots: dots, keepOff: [[0, 0, phone ? 200 : 250, head + 28], [w - 110, 0, w, 46]] })) moving = true;

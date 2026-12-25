@@ -131,6 +131,8 @@ var ALIKE = (function () {
 
   /* ---------------------------------------------------------------- families: a number and a color that stay with most of their members */
   function settle(d) {
+    /* the grid too runs from Democrats to Republicans */
+    var at = [0, 0], c = [0, 0]; d.order.forEach(function (i, q) { var s = wing(i); if (s) { s = s < 0 ? 0 : 1; at[s] += q; c[s]++; } }); if (c[0] && c[1] && at[0] / c[0] > at[1] / c[1]) { d.order.reverse(); d.list.reverse(); d.list.forEach(function (g) { g.items.reverse(); }); }
     var old = cur.full && cur.full.list;
     if (old) {
       var all = [], taken = new Set(), done = new Set(); d.list.forEach(function (g, a) { old.forEach(function (o) { var s = new Set(o.items), c = g.items.filter(function (i) { return s.has(i); }).length; if (c) all.push([c / Math.sqrt(g.items.length * o.items.length), a, o.hue]); }); });
@@ -238,12 +240,12 @@ var ALIKE = (function () {
   function place(then) {   /* the first layout, worked out in short turns so the page stays responsive */
     var n = R.n, s = 11; X = { t: new Float32Array(n), xy: new Float64Array(n * 2), at: new Int32Array(n), m: new Float64Array(n), sub: null, deg: new Int32Array(n), ids: [], lone: [], pairs: null, sx: new Float32Array(n), sy: new Float32Array(n), q: new Float64Array(n * 3), sub3: null, bx: new Float32Array(n), by: new Float32Array(n), gx: new Float32Array(n), gy: new Float32Array(n), far: new Float32Array(n), size: new Float32Array(n).fill(1), ver: 0, seen: {}, isDeep: false, g2: new Float64Array(n * 2), v2: new Float64Array(n * 2), g3: new Float64Array(n * 3), v3: new Float64Array(n * 3), al: new Float32Array(n), wire: new Map(), gone: null, ox: new Float32Array(n).fill(-99), oy: new Float32Array(n), lx: new Float32Array(n).fill(-1), ly: new Float32Array(n), strip: -1, rnd: function () { s = s * 16807 % 2147483647; return s / 2147483647; } };
     cur.order.forEach(function (i, q) { var a = q / n * 6.2832, r = K * Math.sqrt(n / 171) * (4 + 2 * (q % 3)); X.xy[i * 2] = r * Math.cos(a); X.xy[i * 2 + 1] = r * Math.sin(a); });
-    relink(false); var turns = n > 400 ? 160 : 260, q = 0, my = key; (function some() { if (my !== key || !X) return; var t = performance.now(); while (q < turns && performance.now() - t < 7) round(1.2 * Math.pow(.02, q++ / turns)); if (q < turns) setTimeout(some, 0); else { for (var i = 0; i < R.n; i++) snap(i); then(); } })();
+    relink(false); var turns = n > 400 ? 160 : 260, q = 0, my = key; (function some() { if (my !== key || !X) return; var t = performance.now(); while (q < turns && performance.now() - t < 7) round(1.2 * Math.pow(.02, q++ / turns)); if (q < turns) setTimeout(some, 0); else { upright(9); for (var i = 0; i < R.n; i++) snap(i); then(); } })();
   }
   function wake(t) { heat = Math.max(heat, t); if (mode !== 'grid' && !raf && S.tab === 'alike' && X) raf = requestAnimationFrame(tick); }
   function tick() {
     raf = 0; if (mode === 'grid' || S.tab !== 'alike' || !X) return; var t = performance.now(); if (spin) yaw += Math.min(.05, (t - (tick.at || t)) * .0004); tick.at = t; X.seen[mode] = X.ver; if (mode === 'line') heat = 0;
-    if (heat > .004) { round(.55 * heat); if (performance.now() - t < 4) round(.55 * heat); heat *= .955; } else heat = 0;   /* a second round only when the first was quick */
+    if (heat > .004) { round(.55 * heat); if (performance.now() - t < 4) round(.55 * heat); heat *= .955; upright(.08); } else heat = 0;   /* a second round only when the first was quick */
     var moving = paint(); rounds.push(performance.now() - t); if (rounds.length > 600) rounds.shift(); if (heat || moving || spin) raf = requestAnimationFrame(tick); else tick.at = 0;
   }
   function width(c, s, font) { var k = font + s, w = widths.get(k); if (w === undefined) { c.font = font; widths.set(k, w = c.measureText(s).width); if (widths.size > 6000) widths.clear(); } return w; }
@@ -258,7 +260,7 @@ var ALIKE = (function () {
     if (mode === 'line') { c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h2); moving = chase(w, h2, 0, 0) || moving; moving = line.paint(c, { w: w, h: h2, dpr: dpr, now: now, phone: phone, cam: cam, co: co, hot: dot, only: bareOnly }) || moving; if (!playT && !dot0()) lineWord(); if (cv.getAttribute('aria-label') !== el.h.textContent) cv.setAttribute('aria-label', el.h.textContent); return moving; }
     if (follow(dt)) moving = true;
     /* the row of items that are not this alike to any */
-    var fam = 'px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif', fs = phone ? 11 : 12.5, sf = fs + fam, slot = new Map(), strip = 0, more = null, lead = 'Not this alike to any:'; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h2);
+    var face0 = 'px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif', fs = phone ? 11 : 12.5, sf = fs + face0, slot = new Map(), strip = 0, more = null, lead = 'Not this alike to any:'; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h2);
     if (X.lone.length) {
       var lines = [[]], x0 = width(c, lead, sf) + 18, face = { phone: phone, dpr: dpr, fg: co.fg, bg: co.bg }, left = 0, rowsMax = phone ? 2 : 3;
       X.lone.forEach(function (i) { if (left) { left++; return; } var wd = plates.wide({ text: nm(i), ink: hue(tint(i)) }, face) + 26; if (x0 + wd > w - 60 && lines[lines.length - 1].length) { if (lines.length === rowsMax) { left = 1; return; } lines.push([]); x0 = 6; } lines[lines.length - 1].push([i, x0 + 5]); x0 += wd; });
@@ -305,6 +307,8 @@ var ALIKE = (function () {
     var l = X.ids.length ? X.ids : Array.from({ length: R.n }, function (_, i) { return i; }), m = l.length, c = [0, 0, 0], q, i, d, r = 1, mv = false;   /* nothing left after the conditions: the faint rest still has a place */
     for (q = 0; q < m; q++) for (d = 0; d < 3; d++) c[d] += X.g3[l[q] * 3 + d] / m;
     for (q = 0; q < m; q++) { i = l[q] * 3; r = Math.max(r, Math.hypot(X.g3[i] - c[0], X.g3[i + 1] - c[1], X.g3[i + 2] - c[2])); }
+    /* a family looked at up close is turned around its own middle, so it never swings out of the picture */
+    var own = fam ? fam.g.items.filter(function (i) { return X.deg[i] && (!keep || keep[i]); }) : []; if (own.length) { c = [0, 0, 0]; own.forEach(function (i) { for (d = 0; d < 3; d++) c[d] += X.g3[i * 3 + d] / own.length; }); }
     var to = [Math.min(w - 2 * px, H - 2 * py) / 2 / r, c[0], c[1], c[2], r]; if (!view3) view3 = to; else view3 = view3.map(function (v, k) { if (Math.abs(to[k] - v) > (k ? .3 : 1e-3)) mv = true; return spring(v, view3V, k, to[k], 11); });
     var cy = Math.cos(yaw), sy = Math.sin(yaw), ct = Math.cos(tilt), st = Math.sin(tilt), R3 = view3[4], eye = R3 * 3.2;
     var T = turnAt || (turnAt = { yaw: yaw, tilt: tilt, a: 0, b: 0, t: 0 }), nowT = performance.now(), dT = Math.max(4, Math.min(100, nowT - T.t)), eT = Math.min(1, dT / 80); T.a += ((yaw - T.yaw) / dT - T.a) * eT; T.b += ((tilt - T.tilt) / dT - T.b) * eT; T.yaw = yaw; T.tilt = tilt; T.t = nowT; T.on = Math.abs(T.a) + Math.abs(T.b) > 3e-5; if (T.on) mv = true; else T.a = T.b = 0;
@@ -375,9 +379,17 @@ var ALIKE = (function () {
   var PARTY = { democrat: 0, democratic: 0, d: 0, republican: 4, r: 4, independent: 7, i: 7 };
   function colorBy(c) {
     var by = c === '' ? null : c === '*' ? null : c; dye = null; C.dye = c; if (c !== '') { var m = new Map(), val = []; for (var i = 0; i < R.n; i++) { var v = by === null ? map.nodes[i].group : (R.parts[i][by] || [])[0]; v = v || 'None'; val.push(v); m.set(v, (m.get(v) || 0) + 1); }
-      var l = Array.from(m).sort(function (a, b) { return b[1] - a[1]; }).map(function (x) { return x[0]; }), party = l.every(function (x) { return PARTY[x.toLowerCase()] !== undefined; }), at = new Map(l.map(function (x, k) { return [x, party ? PARTY[x.toLowerCase()] : Math.min(k, 7)]; }));
+      var l = Array.from(m).sort(function (a, b) { return b[1] - a[1]; }).map(function (x) { return x[0]; }), party = l.every(function (x) { return PARTY[x.toLowerCase()] !== undefined; }), at; if (party) l.sort(function (a, b) { return PARTY[a.toLowerCase()] - PARTY[b.toLowerCase()]; }); at = new Map(l.map(function (x, k) { return [x, party ? PARTY[x.toLowerCase()] : Math.min(k, 7)]; }));
       dye = { of: Int32Array.from(val, function (v) { return at.get(v); }), key: l.slice(0, 8).map(function (x, k) { return [k === 7 && l.length > 8 ? 'Others' : cap1(x), at.get(x)]; }) }; }
     if (line) line.redo(); mount(el.key, dye ? dye.key.map(function (k) { return h('span', null, [h('i', { style: { background: hue(k[1]) } }), k[0]]); }) : []); wake(0);
+  }
+  /* -1 for a Democrat, 1 for a Republican, 0 for anyone else: every picture puts them left and right */
+  function wing(i) { if (!map.wing) map.wing = map.nodes.map(function (x) { var p = PARTY[String(x.group).toLowerCase()]; return p === 0 ? -1 : p === 4 ? 1 : 0; }); return map.wing[i]; }
+  /* turns the layout by up to `most` so that the Democrats' middle is straight left of the Republicans' */
+  function upright(most) {
+    var c = [0, 0, 0, 0, 0, 0, 0], A = mode === 'deep' && laid ? X.q : X.xy, D = A === X.q ? 3 : 2, a = 0; X.ids.forEach(function (i) { var s = wing(i), k; if (s) { k = s < 0 ? 0 : 3; c[k] += A[i * D]; c[k + 1] += A[i * D + 1]; c[k + 2]++; } });
+    if (c[2] < 3 || c[5] < 3) return; var x = c[3] / c[5] - c[0] / c[2], y = c[4] / c[5] - c[1] / c[2]; a = -Math.atan2(y, x); if (Math.hypot(x, y) < 1e-3) return; a = Math.max(-most, Math.min(most, a)); if (Math.abs(a) < .002) return;
+    var cs = Math.cos(a), sn = Math.sin(a), i, u, v; for (i = 0; i < R.n; i++) { u = A[i * D]; v = A[i * D + 1]; A[i * D] = u * cs - v * sn; A[i * D + 1] = u * sn + v * cs; }
   }
   function tint(i) { return dye ? dye.of[i] : hueOf[i]; }
   function coverage(c) { var m = new Map(), t = 0; for (var i = 0; i < R.n; i++) (R.parts[i][c] || []).forEach(function (v) { m.set(v, (m.get(v) || 0) + 1); }); m.forEach(function (x) { if (x > 1 && x < R.n) t += x; }); return Math.min(t, R.n * 3) * Math.min(1, m.size / 6); }
@@ -409,7 +421,9 @@ var ALIKE = (function () {
     pct = cols.every(function (c) { return /\(%\)/.test(c); }); var lo = Infinity, hi = -Infinity, all = []; layers.forEach(function (y) { y.v = Float64Array.from({ length: R.n }, function (_, i) { var t = 0, k = 0; y.cols.forEach(function (c) { var v = map.nodes[i].attrs[c]; if (typeof v === 'number') { t += v; k++; } }); if (!k) return NaN; t /= k; all.push(t); return t; }); });
     all.forEach(function (v) { lo = Math.min(lo, v); hi = Math.max(hi, v); }); pct = pct && lo >= 0 && hi <= 100; var c0 = cols[0], log = !pct && lo > 0 && hi / lo > 300 && !isDate(c0); if (pct) { lo = 0; hi = 100; } else if (log) { layers.forEach(function (y) { y.v = y.v.map(Math.log10); }); lo = Math.log10(lo); hi = Math.log10(hi); } if (!(hi > lo)) hi = lo + 1;
     if (axes) { var w = what.map(bare).map(function (x) { return x.trim(); }), head = 0; if (w.length > 1) { while (w.every(function (x) { return x.charAt(head) && x.charAt(head) === w[0].charAt(head); })) head++; head = w[0].slice(0, head).lastIndexOf(' ') + 1; } title = cap1(w[0].slice(0, head) + join(w.map(function (x) { return x.slice(head); }))); if (title.length > 58) title = cap1(w[0].slice(0, head).trim()) || 'The average'; } else title = cap1(bare(c0));
-    line.data({ layers: layers, lo: lo, hi: hi, percent: pct, title: title, say: pct ? function (v) { return Math.round(v) + '%'; } : function (v) { return unit(c0, log ? Math.pow(10, v) : v); }, ticks: pct ? [0, 25, 50, 75, 100] : log || isDate(c0) ? [lo, (lo + hi) / 2, hi] : evenly(lo, hi) });
+    /* how often someone sided with a party: Democrats stand on the left and Republicans on the right, whichever of them the column counts */
+    var by2 = pct && cols.every(function (c) { return /^With Democrats\b/.test(c); }) ? 1 : pct && cols.every(function (c) { return /^With Republicans\b/.test(c); }) ? 2 : 0; if (by2) title = cap1(title.replace(/^With \S+\s*/, '')) || 'All votes'; if (title === 'On') title = 'All votes';
+    line.data({ sides: by2 ? [['Democrats', 0], ['Republicans', 4]] : null, flip: by2 === 1, layers: layers, lo: lo, hi: hi, percent: pct, title: title, say: pct ? function (v) { return Math.round(v) + '%'; } : function (v) { return unit(c0, log ? Math.pow(10, v) : v); }, ticks: pct ? [0, 25, 50, 75, 100] : log || isDate(c0) ? [lo, (lo + hi) / 2, hi] : evenly(lo, hi) });
     el.year.max = Math.max(1, layers.length - 1); el.year.hidden = el.yplay.hidden = el.yall.hidden = layers.length < 2; if (!axes) kinds = R.fact; el.ycol.hidden = kinds.length < 2; clear(el.ycol); if (kinds.length > 1) { kinds.forEach(function (c) { el.ycol.append(opt(c, cap1(bare(c)))); }); el.ycol.value = axes ? what[0] : lineCol; } yearWord();
   }
   function sides2() { if (!dye) return []; var m = new Map(), t = 0, i; for (i = 0; i < R.n; i++) if (meets(i)) { m.set(tint(i), (m.get(tint(i)) || 0) + 1); t++; } return dye.key.filter(function (k) { return k[0] !== 'Others' && m.get(k[1]) >= Math.max(3, t * .1); }).slice(0, 4).map(function (k) { return [k[0], k[1], PARTY[k[0].toLowerCase()] !== undefined ? k[0] + 's' : k[0]]; }); }

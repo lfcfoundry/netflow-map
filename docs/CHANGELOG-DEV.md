@@ -4,6 +4,18 @@ Copyright (c) 2026 LFC Foundry. MIT License.
 
 What changed in each build, newest first, for developers, in three depths: Quick (what changed and whether saved files, saved layouts or settings are affected), Details (where it lives, numbers with the browser named) and Deep (design reasons, tests, what was tried). People who use the app read CHANGELOG.md. Builds are stamped `year.month.day.HHMM` (US Eastern). Builds before 2026.10.26 are backfilled from the build log; their Details give the browsers each build was tested in, and docs/BENCHMARKS.md holds the measurements.
 
+## 2026.12.25.0001 · Democrats on the left, Republicans on the right; a dial for Line up the pattern
+
+### Quick
+No format change; the example files are the same.
+
+### Details
+`src/app/38-lineup.js`: `sides` names the two ends of the line, `flip` puts the high numbers on the left; averages read as "with their own party". Used for columns named "With Democrats ..." or "With Republicans ...".
+`src/app/39-alike.js`: `wing()` reads the party from an item's group; `upright()` turns the network and its 3D form a little at a time so that the Democrats' middle is left of the Republicans'; `settle()` runs the grid the same way; the color key lists Democrats first.
+`look3()` centers on the family looked at. `paint()` had a local named `fam` that hid the picked family, so the others were never dimmed (since PR 258); renamed.
+`docs/testers/alike.html`: the words for the two ends.
+`src/app/38-pattern.js`: the numbers wind around a dial (`lay()`, `paint()`, `wind()`): a light copy is drawn for every frame while it moves, a sharp one is filled in slices of about 6 ms once it rests. New colors for light and dark, missing numbers in gray, a ring on the number you point at. `findRuns()` is unchanged. Drawing a frame takes 3 to 5 ms in Chromium 156 (1 to 2 before) and 5 to 10 ms in Firefox 158; the app opens as fast as before.
+
 ## 2026.12.24.2042 · Calmer names in the Alike network; long tables and lists are read from start to end
 
 ### Quick

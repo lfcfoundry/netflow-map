@@ -6,6 +6,12 @@ What changed in Netflow Map, in plain words, newest first. Developer notes, in t
 
 Tested one browser at a time in Firefox 158.0, ungoogled-chromium 156.0.8078.79 and WebKitGTK 2.54.5 (the December 17 build; earlier builds used Firefox 158.0, ungoogled-chromium 155 and WebKitGTK 2.52.6). Not tested for any build: Safari itself, any iPhone, Chrome on a phone.
 
+## December 25
+
+- Line up the pattern (2026.12.25.0001) has a new look. The numbers wind around a dial, oldest at the center, and the middle says what one turn is. Once they line up, the hours, days or months stand around the edge.
+- A family picked in the Alike network (2026.12.25.0001) turns around its own middle in 3D, and the other families step back. Before, it could swing out of the picture.
+- Senate and House pictures in the Alike tab (2026.12.25.0001) put Democrats on the left and Republicans on the right, with independents placed by how they vote. The Senate line shows whose side each end is, and the guided tour says the same.
+
 ## December 24
 
 - Line up the pattern (2026.12.24.2042) now reads tables of more than 80,000 rows from start to end. Before, it looked at the first 80,000 only, so a pattern that started later was missed.
