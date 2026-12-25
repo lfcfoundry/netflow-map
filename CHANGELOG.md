@@ -8,6 +8,7 @@ Tested one browser at a time in Firefox 158.0, ungoogled-chromium 156.0.8078.79 
 
 ## December 24
 
+- Names in the Alike network (2026.12.24.1955) stay calmer while dots move: a name is picked for where its dot is going, so fewer names come and go.
 - Fixed (2026.12.24.1951): when the browser had no room left for this site's saved data, a very big map (about 60,000 items) could be gone after you reloaded the page. It now comes back, with your edits.
 - Changed (2026.12.24.1951): a link weight of 0 now means nobody goes that way. Before, it counted as 1, so odds and simulations that follow the weights can come out different on maps with zeros. A missing weight still counts as 1. When every link out of an item has weight 0, walkers stop there and count as stuck.
 - A column named "constructor", "prototype" or "__proto__" (2026.12.24.1951) is kept when you bring in a file. It gets "(column)" added to its name, and the notes under the file say so. Before, it was left out without a word.

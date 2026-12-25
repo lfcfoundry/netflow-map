@@ -4,6 +4,17 @@ Copyright (c) 2026 LFC Foundry. MIT License.
 
 What changed in each build, newest first, for developers, in three depths: Quick (what changed and whether saved files, saved layouts or settings are affected), Details (where it lives, numbers with the browser named) and Deep (design reasons, tests, what was tried). People who use the app read CHANGELOG.md. Builds are stamped `year.month.day.HHMM` (US Eastern). Builds before 2026.10.26 are backfilled from the build log; their Details give the browsers each build was tested in, and docs/BENCHMARKS.md holds the measurements.
 
+## 2026.12.24.1955 · Calmer names in the Alike network
+
+### Quick
+No format change.
+
+### Details
+`src/app/38-labels.js`: names are chosen for where the dots are going (`gx`, `gy`, `ahead`, `reach`), and two names are let in together only if their boxes stay apart on the way there. `src/app/39-alike.js`: hands over those places in 2D, 3D and while the camera moves.
+
+### Technical
+Senate example, six changes of year, two runs each, before and after: names that came or went 152 to 89 (Chromium 156), 160 to 94 (Firefox 158), 148 to 93 (WebKitGTK 2.54.5). App work a frame, average: 1.6 to 1.4, 4.8 to 4.3 and 1.9 to 1.7 ms.
+
 ## 2026.12.24.1951 · A big map survives full storage; weight 0 means 0; no column left out
 
 ### Quick
