@@ -64,13 +64,23 @@ function runData(c) {
 /** Row widths worth stopping at: each lines up clearly better than every narrower one and than its neighbors. Works in small bites so the page never waits; done(list) at the end. */
 function findRuns(q, max, done, far) {
   /* a slow rise or fall says nothing about a pattern: take away the average of the squares around each one first */
-  var more = [], n = Math.min(q.length, 80000), v = new Float64Array(n), sum = new Float64Array(n + 1), cnt = new Uint32Array(n + 1), i, w = 1, qs = [0], stop = false, tot = 0, N = 0, H = Math.max.apply(null, [max].concat(far || []));
+  var more = [], full = q.length, H = Math.max.apply(null, [max].concat(far || [])), i;
+  /* a very long table is read in 4 stretches spread from its start to its end, so a pattern that starts late counts too; each stretch keeps its true place (at) */
+  var many = full > 80000 ? 4 : 1, n = many > 1 ? 80000 : full, len = n / many, at = []; for (i = 0; i < many; i++) at.push(many > 1 ? Math.round(i * (full - len) / (many - 1)) : 0);
+  if (many > 1) { var all = q; q = new Float64Array(n); at.forEach(function (a, k) { q.set(all.subarray(a, a + len), k * len); }); }
+  var v = new Float64Array(n), sum = new Float64Array(n + 1), cnt = new Uint32Array(n + 1), w = 1, qs = [0], stop = false, tot = 0, N = 0;
   for (i = 0; i < n; i++) { var ok = q[i] === q[i]; sum[i + 1] = sum[i] + (ok ? q[i] : 0); cnt[i + 1] = cnt[i] + (ok ? 1 : 0); }
-  for (i = 0; i < n; i++) { var a = Math.max(0, i - H), b = Math.min(n, i + H + 1), k = cnt[b] - cnt[a]; v[i] = q[i] === q[i] ? q[i] - (sum[b] - sum[a]) / k : NaN; if (v[i] === v[i]) { tot += v[i] * v[i]; N++; } }
+  for (i = 0; i < n; i++) { var from = i - i % len, a = Math.max(from, i - H), b = Math.min(from + len, i + H + 1), k = cnt[b] - cnt[a]; v[i] = q[i] === q[i] ? q[i] - (sum[b] - sum[a]) / k : NaN; if (v[i] === v[i]) { tot += v[i] * v[i]; N++; } }
   /* how well rows of w line up: how much of each row the average of the other rows foretells (so a chance likeness counts for nothing) */
   function score(w) {
-    var s = new Float64Array(w), c = new Uint32Array(w), i, j; for (i = 0, j = 0; i < n; i++) { if (v[i] === v[i]) { s[j] += v[i]; c[j]++; } if (++j === w) j = 0; }
-    var err = 0, all = 0; for (i = 0, j = 0; i < n; i++) { if (v[i] === v[i] && c[j] > 1) { var e = v[i] - (s[j] - v[i]) / (c[j] - 1); err += e * e; all += v[i] * v[i]; } if (++j === w) j = 0; } return all ? 1 - err / all : 0;
+    var S = new Float64Array(w), C = new Uint32Array(w), Z = new Float64Array(w), best = 0, k, j, i;
+    /* from the sums alone: the squared misses of a column of c numbers, each guessed from the others, are (c / (c - 1))^2 times their spread around the average */
+    function told(s, c, z) { var err = 0, all = 0, j, f; for (j = 0; j < w; j++) if (c[j] > 1) { f = c[j] / (c[j] - 1); err += f * f * (z[j] - s[j] * s[j] / c[j]); all += z[j]; } return all ? 1 - err / all : 0; }
+    for (k = 0; k < many; k++) {
+      var s = new Float64Array(w), c = new Uint32Array(w), z = new Float64Array(w), end = (k + 1) * len; for (i = k * len, j = at[k] % w; i < end; i++) { var x = v[i]; if (x === x) { s[j] += x; z[j] += x * x; c[j]++; } if (++j === w) j = 0; }
+      if (many === 1) return told(s, c, z); best = Math.max(best, told(s, c, z)); for (j = 0; j < w; j++) { S[j] += s[j]; C[j] += c[j]; Z[j] += z[j]; }
+    }
+    return Math.max(best, told(S, C, Z));   /* a pattern that fills only one stretch of a long table is found as well */
   }
   (function bite() {
     if (stop) return; var t = performance.now(); while (w <= max + 1 && performance.now() - t < 6) { qs[w] = N && tot ? score(w) : 0; w++; }

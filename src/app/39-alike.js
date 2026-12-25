@@ -8,7 +8,7 @@ var ALIKE = (function () {
   var SAY = { concepts: 'what the words mean', language: 'how the text is worded', nouns: 'things and names mentioned', features: 'values in common', facts: 'numbers that are close', links: 'linked to the same items' };
   var root = null, el = {}, W = null, map = null, R = null, key = 0, C = null, mode = 'net', cur = {}, F = [], f = 0, zoom = null, pick = null, dot = -1, geo = null, X = null, L = [], keep = null, hueOf = null, HUE = HUE_L;
   var heat = 0, raf = 0, view = null, cam = { k: 1, x: 0, y: 0 }, before = null, want = null, busy = false, turn = 0, asked = null, rounds = [], axes = null, playT = 0, dye = null, restT = 0, askAt = 0, widths = new Map(), laid = false, doneTurn = 0;
-  var bareOnly = false, arrive = false, sorting = null, yaw = .5, tilt = .35, spin = false, view3 = null, goal = null, fam = null, conds = [], where = [], filterMs = 0, line = null, plates = null, frameAt = 0, lineCol = '', frameMs = 16, morph = null, famU = 0, famWas = null, camV = [0, 0, 0], viewV = [0, 0, 0, 0], view3V = [0, 0, 0, 0, 0];   /* the 3D view's angle; where the camera is heading (a list of items, empty for all of them); the family looked at; the conditions */
+  var bareOnly = false, arrive = false, sorting = null, yaw = .5, tilt = .35, spin = false, view3 = null, goal = null, fam = null, conds = [], where = [], filterMs = 0, line = null, plates = null, frameAt = 0, camAt = null, turnAt = null, lineCol = '', frameMs = 16, morph = null, famU = 0, famWas = null, camV = [0, 0, 0], viewV = [0, 0, 0, 0], view3V = [0, 0, 0, 0, 0];   /* the 3D view's angle; where the camera is heading (a list of items, empty for all of them); the family looked at; the conditions */
   var defaults = function () { return { w: {}, feat: null, fact: null, min: .95, per: 3, dye: '' }; };
   var cap1 = function (s) { s = String(s); return s.charAt(0).toUpperCase() + s.slice(1); }, short = function (k) { return String(k).replace(/ \(.*/, ''); }, bare = function (k) { return String(k).replace(/ \((%|\$|sq km|years)\)/, ''); };
   var midway = function (s) { return /^.[A-Z0-9]/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1); };   /* mid-sentence: Passage 2017 becomes passage 2017, GDP stays */
@@ -21,13 +21,22 @@ var ALIKE = (function () {
   var nm = function (i) { return map.nodes[i].label; }, P = function (i, j) { return cur.P[i * R.n + j]; };
 
   /* ---------------------------------------------------------------- the data: up to LIMIT items, with what each column holds */
+  /* how much of the table an item fills, 0 to 1: a senator of many years stays through a change of year, so that name goes first */
+  function held(i) { if (!map.held) { var most = 1; map.held = map.nodes.map(function (x) { var n = Object.keys(x.attrs).length; if (n > most) most = n; return n; }).map(function (n) { return n / most; }); } return map.held[i]; }
+  /* the name each family is known by: its most typical member, or one that fills clearly more of the table */
+  var ledBy = null, led = null;
+  function leaders() { if (ledBy !== cur.list) { ledBy = cur.list; led = new Set(cur.list.map(function (g) { var b = g.star; g.items.forEach(function (i) { if (held(i) > held(b) + .1) b = i; }); return b; })); } return led; }
+  function pairsIn() { return map.deg.some(function (d) { return d > 0; }); }
   function gather() {
     var g = S.dg || S.graph, all = g.nodes, lc = NFMLinkCols.pending(S.graph), deg = new Float64Array(all.length), pos = new Map(), pairs = [], i;
     for (i = 0; i < all.length; i++) pos.set(all[i].id, i);
     var see = function (a, b) { if (a === undefined || b === undefined || a === b) return; deg[a]++; deg[b]++; pairs.push(a, b); };
     if (lc) S.graph.edges.length; S.graph.edges.forEach(function (e) { see(pos.get(e.from), pos.get(e.to)); });
     var ids = all.map(function (_, q) { return q; }).filter(function (q) { return !all[q].ghost; });
-    if (ids.length > LIMIT) { ids.sort(function (a, b) { return deg[b] - deg[a] || a - b; }); ids = ids.slice(0, LIMIT).sort(function (a, b) { return a - b; }); }
+    if (ids.length > LIMIT) { ids.sort(function (a, b) { return deg[b] - deg[a] || a - b; }); 
+      /* the items with the most links; where many tie for the last places, they are taken evenly from the whole list, not from its top */
+      var last = deg[ids[LIMIT - 1]], sure = ids.filter(function (q) { return deg[q] > last; }), tie = ids.filter(function (q) { return deg[q] === last; }), room = LIMIT - sure.length;
+      for (i = 0; i < room; i++) sure.push(tie[Math.floor((i + .5) * tie.length / room)]); ids = sure.sort(function (a, b) { return a - b; }); }
     var at = new Int32Array(all.length).fill(-1); ids.forEach(function (q, k) { at[q] = k; });
     var links = []; for (i = 0; i < pairs.length; i += 2) if (at[pairs[i]] >= 0 && at[pairs[i + 1]] >= 0) links.push([at[pairs[i]], at[pairs[i + 1]]]);
     var nodes = ids.map(function (q) { var x = all[q]; return { id: x.id, label: x.label === undefined || x.label === '' ? String(x.id) : String(x.label), group: x.group === undefined || x.group === null ? '' : String(x.group), attrs: {} }; });
@@ -201,7 +210,7 @@ var ALIKE = (function () {
   }
   function counts() {
     var n = keep ? keep.reduce(function (a, b) { return a + b; }, 0) : R.n, lone = 0; for (var i = 0; i < R.n; i++) if ((!keep || keep[i]) && !X.deg[i]) lone++;
-    el.count.textContent = nfmt(L.length) + ' lines join ' + nfmt(n - lone) + ' of ' + nfmt(n) + ' ' + many() + '.' + (lone ? ' The ' + (lone === 1 ? 'other one is' : 'other ' + nfmt(lone) + ' are') + ' not this alike to any.' : '') + (map.total > R.n ? ' Compared: the ' + nfmt(R.n) + ' with the most links, of ' + nfmt(map.total) + '.' : '');
+    el.count.textContent = nfmt(L.length) + ' lines join ' + nfmt(n - lone) + ' of ' + nfmt(n) + ' ' + many() + '.' + (lone ? ' The ' + (lone === 1 ? 'other one is' : 'other ' + nfmt(lone) + ' are') + ' not this alike to any.' : '') + (map.total > R.n ? ' Compared: ' + (pairsIn() ? 'the ' + nfmt(R.n) + ' with the most links, of ' : nfmt(R.n) + ' taken evenly from the whole list of ') + nfmt(map.total) + '.' : '');
   }
   function near(i) { var s = new Map(); L.forEach(function (l) { if (l[0] === i) s.set(l[1], l[2]); else if (l[1] === i) s.set(l[0], l[2]); }); return s; }
   function wire() { X.ids = []; X.lone = []; for (var i = 0; i < R.n; i++) if (!keep || keep[i]) { if (X.deg[i]) { X.at[i] = X.ids.length; X.ids.push(i); } else X.lone.push(i); } X.lone.sort(function (a, b) { return map.deg[b] - map.deg[a]; }); X.pairs = new Int32Array(L.length * 2); L.forEach(function (l, k) { X.pairs[k * 2] = X.at[l[0]]; X.pairs[k * 2 + 1] = X.at[l[1]]; }); X.wire.forEach(function (l) { l.on = false; }); L.forEach(function (l) { var q = l[0] * R.n + l[1], o = X.wire.get(q); if (o) { o.on = true; o.s = l[2]; } else X.wire.set(q, { i: l[0], j: l[1], s: l[2], a: 0, on: true }); }); X.sub = new Float64Array(X.ids.length * 2); X.sub3 = new Float64Array(X.ids.length * 3); X.ver++; }
@@ -227,7 +236,7 @@ var ALIKE = (function () {
   /* 3D starts from the flat picture with a little depth, and the same rounds pull it apart. */
   function deepen() { if (X.isDeep) return; X.isDeep = true; for (var i = 0; i < R.n; i++) { X.q[i * 3] = X.xy[i * 2]; X.q[i * 3 + 1] = X.xy[i * 2 + 1]; X.q[i * 3 + 2] = (X.rnd() - .5) * K; snap(i); } }
   function place(then) {   /* the first layout, worked out in short turns so the page stays responsive */
-    var n = R.n, s = 11; X = { t: new Float32Array(n), xy: new Float64Array(n * 2), at: new Int32Array(n), m: new Float64Array(n), sub: null, deg: new Int32Array(n), ids: [], lone: [], pairs: null, sx: new Float32Array(n), sy: new Float32Array(n), q: new Float64Array(n * 3), sub3: null, bx: new Float32Array(n), by: new Float32Array(n), far: new Float32Array(n), size: new Float32Array(n).fill(1), ver: 0, seen: {}, isDeep: false, g2: new Float64Array(n * 2), v2: new Float64Array(n * 2), g3: new Float64Array(n * 3), v3: new Float64Array(n * 3), al: new Float32Array(n), wire: new Map(), gone: null, ox: new Float32Array(n).fill(-99), oy: new Float32Array(n), lx: new Float32Array(n).fill(-1), ly: new Float32Array(n), strip: -1, rnd: function () { s = s * 16807 % 2147483647; return s / 2147483647; } };
+    var n = R.n, s = 11; X = { t: new Float32Array(n), xy: new Float64Array(n * 2), at: new Int32Array(n), m: new Float64Array(n), sub: null, deg: new Int32Array(n), ids: [], lone: [], pairs: null, sx: new Float32Array(n), sy: new Float32Array(n), q: new Float64Array(n * 3), sub3: null, bx: new Float32Array(n), by: new Float32Array(n), gx: new Float32Array(n), gy: new Float32Array(n), far: new Float32Array(n), size: new Float32Array(n).fill(1), ver: 0, seen: {}, isDeep: false, g2: new Float64Array(n * 2), v2: new Float64Array(n * 2), g3: new Float64Array(n * 3), v3: new Float64Array(n * 3), al: new Float32Array(n), wire: new Map(), gone: null, ox: new Float32Array(n).fill(-99), oy: new Float32Array(n), lx: new Float32Array(n).fill(-1), ly: new Float32Array(n), strip: -1, rnd: function () { s = s * 16807 % 2147483647; return s / 2147483647; } };
     cur.order.forEach(function (i, q) { var a = q / n * 6.2832, r = K * Math.sqrt(n / 171) * (4 + 2 * (q % 3)); X.xy[i * 2] = r * Math.cos(a); X.xy[i * 2 + 1] = r * Math.sin(a); });
     relink(false); var turns = n > 400 ? 160 : 260, q = 0, my = key; (function some() { if (my !== key || !X) return; var t = performance.now(); while (q < turns && performance.now() - t < 7) round(1.2 * Math.pow(.02, q++ / turns)); if (q < turns) setTimeout(some, 0); else { for (var i = 0; i < R.n; i++) snap(i); then(); } })();
   }
@@ -262,9 +271,13 @@ var ALIKE = (function () {
     var kx = Math.min(4, (w - 2 * px) / Math.max(1, x2 - x1)), ky = Math.min(4, (H - 2 * py) / Math.max(1, y2 - y1)), to = [Math.min(kx, ky * 1.35), Math.min(ky, kx * 1.35), (x1 + x2) / 2, (y1 + y2) / 2];
     if (deep) view = null; else if (!view) view = to; else view = view.map(function (v, r) { if (Math.abs(to[r] - v) > (r < 2 ? 1e-3 : .3)) moving = true; return spring(v, viewV, r, to[r], 11); });
     if (!deep) for (q = 0; q < R.n; q++) { bx[q] = (X.g2[q * 2] - view[2]) * view[0]; by[q] = (X.g2[q * 2 + 1] - view[3]) * view[1]; }
-    if (chase(w, H, px, py)) moving = true;
+    /* where every dot is going: names are chosen for that place */
+    var gx = X.gx, gy = X.gy; if (!deep) for (q = 0; q < R.n; q++) { gx[q] = (X.xy[q * 2] - to[2]) * to[0]; gy[q] = (X.xy[q * 2 + 1] - to[3]) * to[1]; }
+    camAt = null; if (chase(w, H, px, py)) moving = true; var go2 = camAt || cam, steer = deep && turnAt.on;
+    if (!camAt) { var cv0 = X.cam || (X.cam = [cam.k, cam.x, cam.y, 0, 0, 0]), e0 = Math.min(1, dt / 90); cv0[3] += (Math.log(cam.k / cv0[0]) / dt - cv0[3]) * e0; cv0[4] += ((cam.x - cv0[1]) / dt - cv0[4]) * e0; cv0[5] += ((cam.y - cv0[2]) / dt - cv0[5]) * e0; if (Math.abs(cv0[3]) > 1e-4 || Math.abs(cv0[4]) + Math.abs(cv0[5]) > .02) { steer = true; go2 = { k: Math.max(1, cam.k * Math.exp(cv0[3] * 300)), x: cam.x + cv0[4] * 300, y: cam.y + cv0[5] * 300 }; } }
+    if (X.cam) { X.cam[0] = cam.k; X.cam[1] = cam.x; X.cam[2] = cam.y; }
     var k0 = cam.k, all = ids.concat(X.lone), faint = [], al = X.al, f0 = pick ? pick[0] : dot, N = pick ? new Map([[pick[1], 1]]) : f0 >= 0 ? near(f0) : null, sx = X.sx, sy = X.sy; sx.fill(-99); sy.fill(-99);
-    for (q = 0; q < all.length; q++) { i = all[q]; var s = slot.get(i), go = X.deg[i] ? 0 : 1; if (Math.abs(go - X.t[i]) > .004) { X.t[i] += (go - X.t[i]) * .12; moving = true; } else X.t[i] = go; if (go && (!s || cam.k > 1)) { X.lx[i] = -1; continue; } if (s) { if (X.lx[i] < 0) { X.lx[i] = s[0]; X.ly[i] = s[1]; } else { var ex = s[0] - X.lx[i], ey = s[1] - X.ly[i]; if (Math.abs(ex) + Math.abs(ey) > .4) moving = true; X.lx[i] += ex * .12; X.ly[i] += ey * .12; } s = [X.lx[i], X.ly[i]]; } else X.lx[i] = -1; var a = bx[i] * k0 + w / 2 + cam.x, b = by[i] * k0 + H / 2 + cam.y, u = X.t[i]; sx[i] = s ? a + (s[0] - a) * u : a; sy[i] = s ? b + (s[1] - b) * u : b; }
+    for (q = 0; q < all.length; q++) { i = all[q]; var s = slot.get(i), go = X.deg[i] ? 0 : 1; if (Math.abs(go - X.t[i]) > .004) { X.t[i] += (go - X.t[i]) * .12; moving = true; } else X.t[i] = go; if (go && (!s || cam.k > 1)) { X.lx[i] = -1; continue; } if (s) { if (X.lx[i] < 0) { X.lx[i] = s[0]; X.ly[i] = s[1]; } else { var ex = s[0] - X.lx[i], ey = s[1] - X.ly[i]; if (Math.abs(ex) + Math.abs(ey) > .4) moving = true; X.lx[i] += ex * .12; X.ly[i] += ey * .12; } s = [X.lx[i], X.ly[i]]; } else X.lx[i] = -1; var a = bx[i] * k0 + w / 2 + cam.x, b = by[i] * k0 + H / 2 + cam.y, u = X.t[i]; sx[i] = s ? a + (s[0] - a) * u : a; sy[i] = s ? b + (s[1] - b) * u : b; if (s && go) { gx[i] = s[0]; gy[i] = s[1]; } else { gx[i] = gx[i] * go2.k + w / 2 + go2.x; gy[i] = gy[i] * go2.k + H / 2 + go2.y; } }
     if (morph) { morph.u = Math.min(1, morph.u + dt / 900); var mu = 1 - morph.u * morph.u * (3 - 2 * morph.u); for (i = 0; i < R.n; i++) if (sx[i] > -90 && morph.x[i] > -90) { sx[i] += (morph.x[i] - sx[i]) * mu; sy[i] += (morph.y[i] - sy[i]) * mu; } if (morph.u === 1) morph = null; moving = true; }   /* flat to 3D and back: every dot glides from where it was */
     if (keep) for (i = 0; i < R.n; i++) if (!keep[i] && al[i] > .015) { faint.push(i); sx[i] = bx[i] * k0 + w / 2 + cam.x; sy[i] = by[i] * k0 + H / 2 + cam.y; }
     if (strip && !N && cam.k === 1) { c.font = sf; c.textBaseline = 'middle'; c.textAlign = 'left'; c.fillStyle = co.muted; c.fillText(lead, 4, h2 - strip + 14); if (more) c.fillText(more[0], more[1], more[2]); }
@@ -278,13 +291,13 @@ var ALIKE = (function () {
     faint.forEach(function (i) { c.globalAlpha = al[i]; c.fillStyle = hue(tint(i)); c.beginPath(); c.arc(sx[i], sy[i], rad(i), 0, 7); c.fill(); });
     for (q = 0; q < all.length; q++) { i = all[q]; if (sx[i] < -50) continue; c.globalAlpha = al[i] * (lit(i) || !N ? (deep && i !== f0 ? 1 - .5 * far[i] : 1) * (lit(i) ? 1 : 1 - .84 * dimmer) : .16); c.fillStyle = hue(tint(i)); c.beginPath(); c.arc(sx[i], sy[i], rad(i), 0, 7); c.fill(); c.lineWidth = i === f0 ? 2.5 : 1.2; c.strokeStyle = i === f0 ? co.fg : co.bg; c.stroke(); }
     /* names: chosen and kept steady by NamePlates (38-labels.js) */
-    var stars = new Set(cur.list.map(function (g) { return g.star; })), list = [], dots = [];
+    var stars = leaders(), list = [], dots = [];
     all.forEach(function (i) {
-      if (sx[i] < -50) { X.ox[i] = -99; return; } var sp = X.ox[i] < -90 ? 0 : Math.hypot(sx[i] - X.ox[i], sy[i] - X.oy[i]) * 1000 / dt; X.ox[i] = sx[i]; X.oy[i] = sy[i]; dots.push([sx[i], sy[i], rad(i), i]);
-      var row = !X.deg[i], p = i === f0 || pick && i === pick[1] ? 9e3 : !lit(i) && (N || fam) ? 0 : N ? 1e3 + N.get(i) : row ? 400 : stars.has(i) ? 500 : X.deg[i] * 2 + Math.log(1 + map.deg[i]) - (deep ? far[i] * 8 : 0); if (!lit(i) && (N || fam) && !(p >= 9e3)) return;
-      list.push({ id: i, x: sx[i], y: sy[i], r: rad(i), p: Math.max(.1, p), text: nm(i), ink: hue(tint(i)), big: p >= 500, sides: row ? [0] : null, hold: al[i] > .6 && (row ? X.t[i] > .97 : X.t[i] < .06), speed: sp, busy: row ? 1e9 : 1 });
+      if (sx[i] < -50) { X.ox[i] = -99; return; } var sp = X.ox[i] < -90 ? 0 : Math.hypot(sx[i] - X.ox[i], sy[i] - X.oy[i]) * 1000 / dt; X.ox[i] = sx[i]; X.oy[i] = sy[i]; dots.push([sx[i], sy[i], rad(i), i, gx[i], gy[i]]);
+      var row = !X.deg[i], p = i === f0 || pick && i === pick[1] ? 9e3 : !lit(i) && (N || fam) ? 0 : N ? 1e3 + N.get(i) : row ? 400 : stars.has(i) ? 500 : X.deg[i] * 2 + 30 * held(i) + Math.log(1 + map.deg[i]) - (deep ? far[i] * 8 : 0); if (!lit(i) && (N || fam) && !(p >= 9e3)) return;
+      list.push({ id: i, x: sx[i], y: sy[i], gx: gx[i], gy: gy[i], r: rad(i), p: Math.max(.1, p), text: nm(i), ink: hue(tint(i)), big: p >= 500, sides: row ? [0] : null, hold: al[i] > .6 && (row ? X.t[i] > .97 : X.t[i] < .06), speed: sp, busy: row ? 1e9 : 1 });
     });
-    if (plates.draw(c, list, { w: w, h: h2, dpr: dpr, now: now, phone: phone, fg: co.fg, bg: co.bg, cap: slot.size + Math.round((phone ? 12 : 30) * Math.min(1.8, Math.sqrt(k0))), dots: dots, keepOff: [[w - (deep ? 152 : 104) - (el.fit.hidden ? 0 : 50), 0, w, 48]] })) moving = true;
+    if (plates.draw(c, list, { w: w, h: h2, dpr: dpr, now: now, phone: phone, fg: co.fg, bg: co.bg, cap: slot.size + Math.round((phone ? 16 : 30) * Math.min(1.8, Math.sqrt(k0))), dots: dots, ahead: steer ? 300 : 350, reach: steer ? 3 : 1.4, land: steer ? 0 : 40, pass: !steer, keepOff: [[w - (deep ? 152 : 104) - (el.fit.hidden ? 0 : 50), 0, w, 48]] })) moving = true;
     c.globalAlpha = 1; cv.setAttribute('aria-label', el.h.textContent + ' ' + el.count.textContent); return moving;
   }
   /* 3D: every dot turned, then drawn smaller and paler the farther it is. far runs from 0 (nearest) to 1. */
@@ -294,7 +307,9 @@ var ALIKE = (function () {
     for (q = 0; q < m; q++) { i = l[q] * 3; r = Math.max(r, Math.hypot(X.g3[i] - c[0], X.g3[i + 1] - c[1], X.g3[i + 2] - c[2])); }
     var to = [Math.min(w - 2 * px, H - 2 * py) / 2 / r, c[0], c[1], c[2], r]; if (!view3) view3 = to; else view3 = view3.map(function (v, k) { if (Math.abs(to[k] - v) > (k ? .3 : 1e-3)) mv = true; return spring(v, view3V, k, to[k], 11); });
     var cy = Math.cos(yaw), sy = Math.sin(yaw), ct = Math.cos(tilt), st = Math.sin(tilt), R3 = view3[4], eye = R3 * 3.2;
-    for (q = 0; q < R.n; q++) { i = q * 3; var x = X.g3[i] - view3[1], y = X.g3[i + 1] - view3[2], z = X.g3[i + 2] - view3[3], x1 = x * cy + z * sy, z1 = z * cy - x * sy, y1 = y * ct - z1 * st, z2 = z1 * ct + y * st, p = eye / Math.max(eye * .3, eye + z2); X.bx[q] = x1 * p * view3[0]; X.by[q] = y1 * p * view3[0]; X.size[q] = p; X.far[q] = Math.max(0, Math.min(1, (z2 / R3 + 1) / 2)); }
+    var T = turnAt || (turnAt = { yaw: yaw, tilt: tilt, a: 0, b: 0, t: 0 }), nowT = performance.now(), dT = Math.max(4, Math.min(100, nowT - T.t)), eT = Math.min(1, dT / 80); T.a += ((yaw - T.yaw) / dT - T.a) * eT; T.b += ((tilt - T.tilt) / dT - T.b) * eT; T.yaw = yaw; T.tilt = tilt; T.t = nowT; T.on = Math.abs(T.a) + Math.abs(T.b) > 3e-5; if (T.on) mv = true; else T.a = T.b = 0;
+    var put = function (A, V, cy, sy, ct, st, X1, Y1, size, far) { for (var q = 0; q < R.n; q++) { var i = q * 3, x = A[i] - V[1], y = A[i + 1] - V[2], z = A[i + 2] - V[3], x1 = x * cy + z * sy, z1 = z * cy - x * sy, y1 = y * ct - z1 * st, z2 = z1 * ct + y * st, p = eye / Math.max(eye * .3, eye + z2); X1[q] = x1 * p * V[0]; Y1[q] = y1 * p * V[0]; if (size) { size[q] = p; far[q] = Math.max(0, Math.min(1, (z2 / R3 + 1) / 2)); } } };
+    put(X.g3, view3, cy, sy, ct, st, X.bx, X.by, X.size, X.far); var ya = yaw + T.a * 300, ta = tilt + T.b * 300; put(X.q, view3, Math.cos(ya), Math.sin(ya), Math.cos(ta), Math.sin(ta), X.gx, X.gy);
     return mv;
   }
   /* one step of a soft spring without overshoot: it sets off gently, settles gently, and takes the same time at any frame rate */
@@ -303,7 +318,7 @@ var ALIKE = (function () {
   function chase(w, H, px, py) {
     if (!goal) { camV = [0, 0, 0]; return false; } var l = mode === 'line' ? [] : goal.filter(function (i) { return X.deg[i] && (!keep || keep[i]); }), to = { k: 1, x: 0, y: 0 };
     if (l.length) { var mid = function (A) { var v = l.map(function (i) { return A[i]; }).sort(function (a, b) { return a - b; }), cut = Math.floor(v.length * .05); return [v[cut], v[v.length - 1 - cut]]; }, a = mid(X.bx), b = mid(X.by), k = Math.max(1, Math.min(6, (w - 4 * px) / Math.max(1, a[1] - a[0]), (H - 6 * py) / Math.max(1, b[1] - b[0]))); if (k > 1.02) to = { k: k, x: -(a[0] + a[1]) / 2 * k, y: -(b[0] + b[1]) / 2 * k }; }
-    var near = Math.abs(to.k - cam.k) < .004 * to.k && Math.abs(to.x - cam.x) < .5 && Math.abs(to.y - cam.y) < .5;
+    var near = (camAt = to, Math.abs(to.k - cam.k) < .004 * to.k && Math.abs(to.x - cam.x) < .5 && Math.abs(to.y - cam.y) < .5);
     cam = near ? to : { k: spring(cam.k, camV, 0, to.k, 6), x: spring(cam.x, camV, 1, to.x, 6), y: spring(cam.y, camV, 2, to.y, 6) }; if (near) camV = [0, 0, 0]; if (near && !l.length) goal = null; if (el.fit.hidden !== (cam.k === 1)) { el.fit.hidden = cam.k === 1; free(); } return !near;
   }
   function focus(g) { pick = null; dot = -1; before = null; fam = { set: new Set(g.items), g: g }; goal = g.items.slice(); say(famName(g) + '.'); side(); wake(0); }
