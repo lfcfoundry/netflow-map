@@ -1107,19 +1107,20 @@ var NFMEngine = (function () {
   function forceModule() { return wasmLoad(FORCE_WASM); }
   function forceSimWasm(mod, X, k, dim, pairs, mass, iters, K, rnd, hiT, loT) {
     FORCE_WASM.rnd = rnd;
-    var ex = new WebAssembly.Instance(mod, { env: { rnd: function () { return FORCE_WASM.rnd(); } } }).exports, mem = ex.memory;
+    /* One instance is kept: the Alike tab asks for one round at a time, and a new instance with a new memory each time took WebKitGTK about 20 ms. A round sets up everything it reads, so nothing is left over from the last call. */
+    var ex = FORCE_WASM.kept || new WebAssembly.Instance(mod, { env: { rnd: function () { return FORCE_WASM.rnd(); } } }).exports, mem = ex.memory; FORCE_WASM.kept = null;
     var NC = 1 << dim, cap = 6 * k + 64, np = pairs.length;
     var sizes = [k * dim * 8, k * 8, k * dim * 8, cap * 8, cap * dim * 8, cap * dim * 8, cap * 8, cap * 4, cap * 4, cap * NC * 4, 256 * 4, np * 4];
     var off = (ex.__heap_base.value + 15) & ~15, ptr = sizes.map(function (sz) { var p = off; off = (off + sz + 15) & ~15; return p; });
     var need = off + 65536; if (mem.buffer.byteLength < need) mem.grow(Math.ceil((need - mem.buffer.byteLength) / 65536));
-    new Float64Array(mem.buffer, ptr[0], k * dim).set(X); new Float64Array(mem.buffer, ptr[1], k).set(mass); new Int32Array(mem.buffer, ptr[11], np).set(pairs);
+    new Float64Array(mem.buffer, ptr[0], k * dim).set(X.length > k * dim ? X.slice(0, k * dim) : X); new Float64Array(mem.buffer, ptr[1], k).set(mass.length > k ? mass.slice(0, k) : mass); new Int32Array(mem.buffer, ptr[11], np).set(pairs);
     var temp0 = K * (hiT || 2), tempN = K * (loT || 0.02);
     for (var it = 0; it < iters; it++) {
       var temp = temp0 * Math.pow(tempN / temp0, it / Math.max(1, iters - 1));
       ex.force_round(ptr[0], ptr[1], ptr[2], ptr[3], ptr[4], ptr[5], ptr[6], ptr[7], ptr[8], ptr[9], ptr[10], ptr[11], k, dim, np, cap, K, temp);
     }
     X.set(new Float64Array(mem.buffer, ptr[0], k * dim));   // only now: if anything above threw, X is untouched and the JavaScript starts from the same picture
-    FORCE_WASM.rnd = null;
+    FORCE_WASM.rnd = null; if (mem.buffer.byteLength <= 16777216) FORCE_WASM.kept = ex;   /* the memory of a very big map is given back; after a fault nothing is kept */
   }
   function forceSimJs(X, k, dim, pairs, mass, iters, K, rnd, hiT, loT) {
     var NC = 1 << dim, cap = 6 * k + 64, FX = new Float64Array(k * dim), i, j, d, it;

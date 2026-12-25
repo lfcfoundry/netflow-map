@@ -4,6 +4,36 @@ Copyright (c) 2026 LFC Foundry. MIT License.
 
 What changed in each build, newest first, for developers, in three depths: Quick (what changed and whether saved files, saved layouts or settings are affected), Details (where it lives, numbers with the browser named) and Deep (design reasons, tests, what was tried). People who use the app read CHANGELOG.md. Builds are stamped `year.month.day.HHMM` (US Eastern). Builds before 2026.10.26 are backfilled from the build log; their Details give the browsers each build was tested in, and docs/BENCHMARKS.md holds the measurements.
 
+## 2026.12.25.0302 · Faster Alike pictures in WebKitGTK
+
+### Quick
+No format change, no new setting. Positions are the same to the last digit.
+
+### Details
+WebKitGTK keeps every small canvas shape in a list and paints the list after the script: 1,250 dots and 750 lines cost more than a whole frame. `src/app/37-softpaint.js` paints dots, rings, lines and flat shapes into one picture and copies it once. It is on only for WebKit on Linux; every other browser keeps its canvas. Words are drawn on the canvas as before; year and tick words are kept as small pictures while something moves.
+`forceSimWasm` makes one WebAssembly instance and keeps it (dropped above 16 MB). It made a new one for every round, which WebKitGTK is slow at.
+`forceSimWasm` also failed on maps with unlinked items at the end of the lists (the position list was longer than the room made for it), so those maps ran on the JavaScript rounds in every browser. Only the linked part is copied now.
+The year slider is sealed off from the page's layout (`contain: strict`).
+New tests: `test/soft-paint.test.js` and two cases in `test/force-wasm.test.js`.
+
+### Numbers
+Senate tour in WebKitGTK 2.54.5, 2026.12.25.0228 against this build: opening 470 senators 5.60 and 1.59 s; opening 363 House members 5.59 and 1.26 s; middle FPS rising into 3D 32 and 42, turning 34 and 45, zooming 40 and 42, filtering 33 and 43, House 2D 26 and 36, House 3D 30 and 43; sliding and playing years, network and grid about the same (42 to 48).
+Pictures against 2026.12.25.0228: WebKitGTK 99.72% or better, Chromium 156 99.95% or better.
+Work per picture in the other browsers, against 2026.12.25.0228: Firefox 158 playing years 2.3 and 2.4 ms, turning 6.7 and 6.9 (three runs), network 4.6 and 4.4, network turning 3.9 and 3.9; Chromium 156 playing years 0.8 and 0.9, turning 2.2 and 2.1. Opening the House map in Chromium: 1.14 and 0.96 s.
+
+## 2026.12.25.0228 · Tours with Back, Pause and Forward
+
+### Quick
+No format change. New calls for pages that show the app: `NFM.alike.hold(on)`, `NFM.alike.follow([names])`, `NFM.alike.fit()`.
+
+### Details
+`docs/testers/tour.js` plays a list of scenes (`TOUR.scenes`: name, seconds, checks, starting state, run). The tour has its own clock, so Pause stops the waiting, the movements and, through `hold`, the picture. Back and Forward end the running scene and `pose()` puts the app into the starting state of the next one, so any scene can start from any other. Results of a scene seen twice are replaced; skipped scenes say so. Left, Right and Space work too.
+`src/app/38-lineup.js`: followed items get a ring, a name and a strong line in the view of all years, without fading the others. `steady()` now limits the zoom to what fits, because a fast turn could run ahead of the spring. `src/app/38-labels.js`: an item with `stay` never has its name cut off by the edge, changes sides when it would cover its own dot, and gets a few more looks after it stops, because the picture used to stand still before its name was back.
+Drawing work per picture with two followed senators, against 2026.12.25.0045 without them: Chromium 156 0.8 and 0.8 ms (playing years), 1.8 and 1.9 (turning); Firefox 158 2.2 and 2.4, 6.0 and 6.7; WebKitGTK 2.54.5 1.0 and 1.0, 2.6 and 2.7. Pictures per second did not change in any of them.
+
+### Deep
+Every step was reached with Forward, with Back (every second one while paused) and by five quick taps, on both pages in the three browsers: the picture has to be there, stand still while paused, and belong to the step the page names. A pause that fell into a change of scene used to freeze an empty picture; it now waits for the new one.
+
 ## 2026.12.25.0045 · The Alike color key follows dark and light
 
 ### Quick

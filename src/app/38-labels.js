@@ -12,7 +12,7 @@
  */
 function NamePlates(opt) {
   var O = Object.assign({ every: 100, rest: 2000, letter: 30, base: 160, longest: 720, fold: 1.7, gap: 8, pace: 45, few: 1, measure: 80, young: 900, keep: .15, slack: 4, soft: 6, early: -250, far: 2.2, lean: 16, rush: 2.2, slide: 320, faint: .16 }, opt);
-  var FACE = 'px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif', PAD = 4, CELL = 48, live = new Map(), pace = new Map(), art = new Map(), sizes = new Map(), pen = null, last = 0, tickAt = 0, still = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null, tally = { born: 0, gone: 0, slid: 0, shown: 0 };
+  var FACE = 'px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif', PAD = 4, CELL = 48, live = new Map(), pace = new Map(), art = new Map(), sizes = new Map(), pen = null, last = 0, tickAt = 0, owed = 0, were = new Map(), still = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null, tally = { born: 0, gone: 0, slid: 0, shown: 0 };
   /* "Strom Thurmond (R-SC)": the name strong, the part in brackets smaller and quieter */
   function split(text) { var m = /^(.*\S) \(([^()]{1,16})\)$/.exec(text); return m && m[1].length > 3 ? [m[1], m[2]] : [text, '']; }
   function size(q, o) { return q.size || (o.phone ? q.big ? 14 : 12 : q.big ? 16 : 13); }
@@ -35,12 +35,12 @@ function NamePlates(opt) {
   }
   function left(x, r, w, side) { return side === 0 ? x + r + 3 : side === 1 ? x - r - 3 - w : x - w / 2; }
   function mid(y, r, z, side) { return side === 2 ? y - r - 3 - z * .55 : side === 3 ? y + r + 3 + z * .55 : y; }
-  function nudge(x, w, W) { var a = x < 2 ? Math.min(2, x + O.lean) : 2, b = W - 2 - w > x - O.lean ? W - 2 - w : x - O.lean; return Math.max(a, Math.min(x, b)); }   /* a name may lean in from the edge a little */
+  function nudge(x, w, W, stay) { var n = stay ? 1e4 : O.lean, a = x < 2 ? Math.min(2, x + n) : 2, b = W - 2 - w > x - n ? W - 2 - w : x - n; return Math.max(a, Math.min(x, b)); }   /* a name may lean in from the edge a little; one with `stay` never leaves the picture */
   /* the box of a name, by its middle, now (x, y) and where it is going (X, Y) */
   /* a name that changes sides glides there: this is how much of the old place is left, 1 to 0 */
   function rest(s, now) { var u = (now - s.sat) / s.sms; return u >= 1 ? 0 : 1 - u * u * (3 - 2 * u); }
   function boxNow(q, s, side, o) { var b = boxOf(q, s.m, side, o.w), a = s.sms ? boxOf(q, s.m, s.side, o.w) : b, k = s.sms ? rest(s, o.now) : 0; if (!s.sms && side !== s.side) a = boxOf(q, s.m, s.side, o.w); b.x = a.x + s.ox * k; b.y = a.y + s.oy * k; return b; }
-  function boxOf(q, m, side, W) { return { x: nudge(left(q.x, q.r, m.w, side), m.w, W) + m.w / 2, y: mid(q.y, q.r, m.z, side), X: nudge(left(q.gx, q.r, m.w, side), m.w, W) + m.w / 2, Y: mid(q.gy, q.r, m.z, side), w: m.w + 4, h: m.z * 1.2 }; }
+  function boxOf(q, m, side, W) { return { x: nudge(left(q.x, q.r, m.w, side), m.w, W, q.stay) + m.w / 2, y: mid(q.y, q.r, m.z, side), X: nudge(left(q.gx, q.r, m.w, side), m.w, W, q.stay) + m.w / 2, Y: mid(q.gy, q.r, m.z, side), w: m.w + 4, h: m.z * 1.2 }; }
   /* When do two boxes on their straight ways first touch? 0 is now, 1 is when both arrive, Infinity is never before `reach`. Closed form: the slab test. */
   function meet(a, b, pad, reach) {
     var lo = 0, hi = reach, k, d, v, half, t1, t2, s;
@@ -63,7 +63,7 @@ function NamePlates(opt) {
   /** Draws the names, and returns true while one is still changing.
    *  items: [{ id, x, y, r (size of its dot), p (importance: 500 or more goes first, 1000 or more ignores the cap), text, ink, big,
    *            gx, gy (where the dot is going, if known; otherwise judged from how it has been moving),
-   *            sides (first choice first: 0 right, 1 left, 2 above, 3 below), hold (false: fold away now), speed, busy (how many dots it may cover) }],
+   *            sides (first choice first: 0 right, 1 left, 2 above, 3 below), hold (false: fold away now), speed, busy (how many dots it may cover), stay (true: always wholly inside the picture) }],
    *         or a function that returns that list, asked only about ten times a second. Then o.at(id, q) puts the present x, y, gx and gy of a showing name in q every frame, and returns false once it is gone.
    *  o: { w, h, dpr, now (ms), phone, fg, bg, cap (how many names), dots: [[x, y, r, id, gx, gy]] or a function, keepOff: [[x1, y1, x2, y2]] such as buttons or a headline,
    *       ahead (ms until the dots are where gx, gy say; 400), reach (how much farther they go on after that; 1 is not at all), few (how many new names each time; 3),
@@ -86,8 +86,8 @@ function NamePlates(opt) {
     }
     live.forEach(function (s, id) {
       var q = s.q, m = s.m, n = m.n; if (s.want) { if (o.now >= s.at) s.a = Math.min(1, s.a + dt / m.time); } else s.a = Math.max(0, s.a - (s.rate || O.fold) * dt / m.time);
-      if (s.a !== s.want) moving = true; if (!s.want && !s.a) { if (s.rest > o.now) { moving = true; return; } live.delete(id); return; } if (!s.a) return;
-      var a = picture(s, o), k = o.dpr, g = s.sms ? rest(s, o.now) : 0, x = nudge(left(q.x, q.r, m.w, s.side), m.w, o.w) - PAD + s.ox * g, ym = mid(q.y, q.r, m.z, s.side) + s.oy * g, y = ym - m.h / 2, W = a.width, H = a.height; if (Math.abs(q.x - s.px) + Math.abs(q.y - s.py) < .02) { x = Math.round(x * k) / k; y = Math.round(y * k) / k; } s.px = q.x; s.py = q.y; if (s.sms) { moving = true; if (!g) s.sms = 0; }
+      if (s.a !== s.want) moving = true; if (!s.want && !s.a) { if (s.rest > o.now) { moving = true; return; } live.delete(id); if (q.stay) { moving = true; tickAt = -1e9; } return; } if (!s.a) return;
+      var a = picture(s, o), k = o.dpr, g = s.sms ? rest(s, o.now) : 0, x = nudge(left(q.x, q.r, m.w, s.side), m.w, o.w, q.stay) - PAD + s.ox * g, ym = mid(q.y, q.r, m.z, s.side) + s.oy * g, y = ym - m.h / 2, W = a.width, H = a.height; if (Math.abs(q.x - s.px) + Math.abs(q.y - s.py) < .02) { x = Math.round(x * k) / k; y = Math.round(y * k) / k; } s.px = q.x; s.py = q.y; if (s.sms) { moving = true; if (!g) s.sms = 0; }
       if (s.a >= 1) { c.globalAlpha = s.dim; c.drawImage(a, x, y, W / k, H / k); return; }
       if (still && still.matches) { c.globalAlpha = s.a; c.drawImage(a, x, y, W / k, H / k); return; }   /* less motion asked for: only fade */
       /* each letter fades up over the time of five letters while it slides the last few pixels into place */
@@ -95,7 +95,8 @@ function NamePlates(opt) {
       if (full) { var wide = full >= n ? W : from(full); c.globalAlpha = 1; c.drawImage(a, 0, 0, wide, H, x, y, wide / k, H / k); }
       for (var j = full; j < n && j < head; j++) { var u = Math.min(1, (head - j) / 5), x0 = from(j), x1 = j === n - 1 ? W : from(j + 1); if (x1 <= x0) continue; c.globalAlpha = u * u * (3 - 2 * u); c.drawImage(a, x0, 0, x1 - x0, H, x + x0 / k - 5 * (1 - u), y, (x1 - x0) / k, H / k); }
     });
-    c.globalAlpha = 1; return moving;
+    if (list) list.forEach(function (q) { if (!q.stay) return; var at = q.x + q.y * 4096; if (Math.abs((were.get(q.id) || 0) - at) > .5) { owed = o.now + 700; were.set(q.id, at); } });   /* after a followed dot moved, its name gets a few more looks, also when everything else stands still */
+    c.globalAlpha = 1; return moving || o.now < owed;
   }
   function choose(list, o, jump, asked) {
     var now = o.now, ahead = o.ahead || 400, reach = o.reach || 2.5, blocks = (o.keepOff || []).map(function (b) { var x = (b[0] + b[2]) / 2, y = (b[1] + b[3]) / 2; return { x: x, y: y, X: x, Y: y, w: b[2] - b[0], h: b[3] - b[1] }; }), used = blocks.slice(), dots = null, made = [], on = 0, fresh = O.measure, order = [];
@@ -106,18 +107,18 @@ function NamePlates(opt) {
     for (var i = 0; i < order.length; i++) {
       var q = order[i], s = live.get(q.id), top = q.p >= 1000, b, k, t;
       if (s && s.want) {   /* on screen: it stays put, and folds only when something is about to reach it */
-        b = boxNow(q, s, s.side, o); var near = Infinity, ex0 = o.pass ? b.X : b.x, ey0 = o.pass ? b.Y : b.y, bad = ex0 - b.w / 2 < -14 || ex0 + b.w / 2 > o.w + 14 || ey0 - b.h / 2 < -4 || ey0 + b.h / 2 > o.h + 4 || on >= o.cap && !top, moved = tops.length && over(b, q.id) > (s.over || 0); if (moved) bad = true;
+        b = boxNow(q, s, s.side, o); var near = Infinity, ex0 = o.pass ? b.X : b.x, ey0 = o.pass ? b.Y : b.y, bad = ex0 - b.w / 2 < -14 || ex0 + b.w / 2 > o.w + 14 || ey0 - b.h / 2 < -4 || ey0 + b.h / 2 > o.h + 4 || on >= o.cap && !top, moved = tops.length && over(b, q.id) > (s.over || 0); if (moved) bad = true; var bent = q.stay && Math.abs(left(q.gx, q.r, s.m.w, s.side) + s.m.w / 2 - b.X) > q.r;   /* pushed in over its own dot: time to change sides */
         for (k = 0; k < used.length; k++) { if (k >= blocks.length && o.pass && !there(b, used[k], -O.slack)) continue; t = k < blocks.length ? Math.max(0, meet(b, used[k], 2, reach) - 120 / ahead) : meet(b, used[k], -(now - s.born < 1000 ? O.soft : O.slack), reach); if (t < near) near = t; }
-        if ((near < Infinity || moved || bad && on < o.cap) && !(q.sides && q.sides.length < 2) && o.now - s.sat > 350) {   /* in the way of another name: glide to a free side of the dot instead of leaving */
+        if ((near < Infinity || moved || bent || bad && on < o.cap) && !(q.sides && q.sides.length < 2) && o.now - s.sat > 350) {   /* in the way of another name: glide to a free side of the dot instead of leaving */
           var to = null, few = 1e9, all = q.sides || [0, 1, 2, 3], e; if (!dots) dots = gridOf(typeof o.dots === 'function' ? o.dots() : o.dots || []);
           for (var y = 0; y < all.length; y++) {
             if (all[y] === s.side) continue; e = boxNow(q, s, all[y], o); if (e.X - e.w / 2 < 2 || e.X + e.w / 2 > o.w - 2 || e.Y - e.h / 2 < 0 || e.Y + e.h / 2 > o.h) continue;
             for (k = 0; k < used.length; k++) if (o.pass && k >= blocks.length ? there(e, used[k], -O.slack) : meet(e, used[k], k < blocks.length ? 0 : -O.slack, reach) < Infinity) break; if (k < used.length || tops.length && over(e, q.id) > (s.over || 0)) continue;
             var c = under(e, dots, q.id, few); if (c < few) { few = c; to = e; to.side = all[y]; }
           }
-          if (to && few <= (q.p >= 500 ? 4 : 2)) { var h = boxOf(q, s.m, to.side, o.w); s.ox = to.x - h.x; s.oy = to.y - h.y; s.side = to.side; s.sat = o.now; s.sms = Math.max(O.slide, Math.min(ahead, 600)); tally.slid++; used.push(to); on++; continue; }
+          if (to && (q.stay || few <= (q.p >= 500 ? 4 : 2))) { var h = boxOf(q, s.m, to.side, o.w); s.ox = to.x - h.x; s.oy = to.y - h.y; s.side = to.side; s.sat = o.now; s.sms = Math.max(O.slide, Math.min(ahead, 600)); tally.slid++; used.push(to); on++; continue; }
         }
-        if (bad || near * ahead < s.a * s.m.time / O.fold + O.early) { s.want = 0; s.rest = moved ? 0 : now + O.rest; s.rate = bad ? O.fold : Math.max(O.fold, Math.min(O.fold * O.rush, s.a * s.m.time / Math.max(50, near * ahead))); tally.gone++; continue; }
+        if (bad || near * ahead < s.a * s.m.time / O.fold + O.early) { s.want = 0; s.rest = moved || q.stay ? 0 : now + O.rest; s.rate = bad ? O.fold : Math.max(O.fold, Math.min(O.fold * O.rush, s.a * s.m.time / Math.max(50, near * ahead))); tally.gone++; continue; }
         used.push(b); on++; continue;
       }
       if (s || on >= o.cap && !top || made.length >= (jump ? 99 : o.few || O.few) && !top || (q.speed > 90 || o.land && Math.abs(q.gx - q.x) + Math.abs(q.gy - q.y) > o.land) && !top) { if (on >= o.cap && q.p < 500) { if (!live.size) break; } continue; }
@@ -138,5 +139,5 @@ function NamePlates(opt) {
     });
     tally.shown = on;
   }
-  return { draw: draw, wide: function (q, o) { return measure(q, o).w; }, clear: function () { live.clear(); pace.clear(); }, tally: tally, shown: function () { return Array.from(live).filter(function (x) { return x[1].want; }).map(function (x) { return x[0]; }); } };
+  return { draw: draw, wide: function (q, o) { return measure(q, o).w; }, clear: function () { live.clear(); pace.clear(); were.clear(); }, tally: tally, shown: function () { return Array.from(live).filter(function (x) { return x[1].want; }).map(function (x) { return x[0]; }); } };
 }

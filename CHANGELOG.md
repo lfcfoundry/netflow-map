@@ -8,6 +8,10 @@ Tested one browser at a time in Firefox 158.0, ungoogled-chromium 156.0.8078.79 
 
 ## December 25
 
+- The Alike pictures are faster in WebKitGTK (2026.12.25.0302): the Senate map opens in 1.6 seconds instead of 5.6, the House map in 1.3 instead of 5.6, and moving pictures run at 36 to 48 FPS where they had 26 to 48.
+- Maps where some items have no lines are laid out faster in every browser (2026.12.25.0302). The fast way of working out positions used to give up on them.
+- Both online tours (2026.12.25.0228) now follow two real examples from start to end: Senators Robert Byrd and Susan Collins, and South Korea and Chad. You see them before anything moves, and Back, Pause and Forward are always there.
+- Fixed (2026.12.25.0228): turning all years at once in the Alike tab could push a corner of the picture past the edge for a moment, and the name of a picked dot could be cut off at the side.
 - Fixed (2026.12.25.0045): in dark mode the color key under the Alike pictures could show the light colors while the dots had the dark ones.
 - The map moves evenly now (2026.12.25.0007) when you press Fit, zoom with the wheel, let go of a drag, or turn the Alike network. Before, some steps were longer than others, which looked like stutter.
 - On screens faster than 60 FPS (2026.12.25.0007), zooming and sliding take the same time as on any other screen. Before, they ran faster there.

@@ -220,7 +220,7 @@ body.touch .chip button.x{min-height:28px;min-width:28px}body.touch #key button{
 #findbtn{display:none}@media (max-width:899px){#findbtn{display:inline-block}}   /* the Find button is for phones and tablets; a keyboard has / and Ctrl+F */
 
 /* ---- the Alike tab (src/app/39-alike.js) ---- */
-.alk-years{contain:layout paint;display:flex;gap:10px;align-items:center;padding:8px 10px 4px}.alk-years[hidden]{display:none}.alk-years input{flex:1;min-width:0}.alk-years button{min-height:40px;white-space:nowrap}.alk-years select{flex:1;min-width:0;min-height:40px}
+.alk-years{contain:layout paint;display:flex;gap:10px;align-items:center;padding:8px 10px 4px}.alk-years[hidden]{display:none}.alk-years input{flex:1;min-width:0;height:28px;contain:strict}.alk-years button{min-height:40px;white-space:nowrap}.alk-years select{flex:1;min-width:0;min-height:40px}
 .alk-wait{display:grid;place-content:center;justify-items:center;gap:12px;min-height:60%;color:var(--muted);text-align:center}
 .alk-dots{position:relative;width:130px;height:84px;margin-bottom:6px;animation:alk-in .25s .1s both}.alk-dots i{position:absolute;left:58px;top:35px;width:13px;height:13px;border-radius:50%;background:#2563d6;transform:translate(var(--x),var(--y));animation:alk-sort 2.6s var(--d) cubic-bezier(.6,0,.4,1) infinite}.alk-dots .b{background:#e8743b}
 @keyframes alk-in{from{opacity:0}}@keyframes alk-sort{0%,8%,100%{transform:translate(var(--x),var(--y))}45%,60%{transform:translate(var(--u),var(--v))}}@media (prefers-reduced-motion:reduce){.alk-dots i{animation:none}}
