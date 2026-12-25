@@ -4,6 +4,19 @@ Copyright (c) 2026 LFC Foundry. MIT License.
 
 What changed in each build, newest first, for developers, in three depths: Quick (what changed and whether saved files, saved layouts or settings are affected), Details (where it lives, numbers with the browser named) and Deep (design reasons, tests, what was tried). People who use the app read CHANGELOG.md. Builds are stamped `year.month.day.HHMM` (US Eastern). Builds before 2026.10.26 are backfilled from the build log; their Details give the browsers each build was tested in, and docs/BENCHMARKS.md holds the measurements.
 
+## 2026.12.24.1951 · A big map survives full storage; weight 0 means 0; no column left out
+
+### Quick
+No format change. Odds and simulations that follow the link weights change on maps with weights of 0.
+
+### Details
+`src/app/00-core.js`, `99-boot.js`: a map over the localStorage limit lives in IndexedDB, and a small marker in localStorage says so. When the marker found no room, the next start did not look. `SAFE.newer()` now also finds the packed copy, and an edit makes a full save when the marker can't note a patch.
+`src/engine.js`: `prepare(..., {weights: true})` keeps a weight of 0 (it became 1); missing, empty and negative weights still count as 1. `spread()` skips flows of 0, which would otherwise list the same items again at every step (the freeze fixed in walker-sim 2.5.2). `src/sim.js`: walkers stop where every way on has weight 0, as the exact odds say; walkers who like new places no longer take a link of weight 0.
+`src/importers.js`: `safeKey()` renames columns that JavaScript keeps for itself ("constructor (column)") in tables, JSON, GraphML, GEXF, GML and DOT; tables and JSON add a note.
+
+### Deep
+Full storage, 60,011 items, reload twice: lost before in Chromium 156 and Firefox 158, kept now in both and in WebKitGTK 2.54.5; a small map made afterward replaces it. Tests: `test/sim.test.js` part 5, `test/odd-names.test.js`.
+
 ## 2026.12.24.1911 · A family size tour that explains itself; the Alike tab in a narrow window
 
 ### Quick

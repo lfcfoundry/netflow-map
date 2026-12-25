@@ -170,7 +170,7 @@ function saveWarn(kind) {
  * written to localStorage (an IndexedDB write may not finish then); the next start moves it over and removes it.
  */
 var SAFE = (function () {
-  var dbP = null, seq = 0, idbOK = false, BIG = { 'nfm-graph': 'nfm-graph-at' }, going = false, flying = null;   /* flying: the map save whose IndexedDB write has not finished */
+  var dbP = null, seq = 0, idbOK = false, BIG = { 'nfm-graph': 'nfm-graph-at' }, going = false, flying = null, noMark = false;   /* noMark: the marker of the last full save found no room (storage full) */   /* flying: the map save whose IndexedDB write has not finished */
   function open() {
     if (dbP) return dbP;
     dbP = new Promise(function (res, rej) {
@@ -220,30 +220,30 @@ var SAFE = (function () {
       if (TWIN) return Promise.resolve(true);
       if (!BIG[k] || !idbOK) return Promise.resolve(false);
       var n = next(), was = LS.get(BIG[k]), mark = JSON.stringify({ seq: n, size: u8.length, packed: 1 });
-      LS.set(BIG[k], mark);
+      noMark = !LS.set(BIG[k], mark);
       /* the older copies go only once this one is kept: a page that closes first, or a refusal, leaves the last good copy */
       return tx('readwrite', function (st) { st.put({ seq: n, packed: u8 }, k); st.delete(k + '-delta'); }).then(function () { LS.del(k); LS.del('nfm-seq:' + k); return n; }, function () { if (LS.get(BIG[k]) === mark) { if (was === null) LS.del(BIG[k]); else LS.set(BIG[k], was); } return false; });   /* resolves to the save number; a patch kept for an older full save goes */
     },
-    /** Keeps a patch (LfcPack delta bytes) against the full save numbered baseSeq, next to it, and tells the marker. Resolves true when kept. */
+    /** Keeps a patch (LfcPack delta bytes) against the full save numbered baseSeq, next to it, and tells the marker. Resolves true when kept, 'full' when the marker has no room, so only a full save can be found again. */
     setDelta: function (k, u8, baseSeq) {
       if (TWIN) return Promise.resolve(true);
       if (!BIG[k] || !idbOK) return Promise.resolve(false);
       var n = next();
       return tx('readwrite', function (st) { st.put({ seq: n, baseSeq: baseSeq, delta: u8 }, k + '-delta'); }).then(function () {
-        var m = null; try { m = JSON.parse(LS.get(BIG[k]) || 'null'); } catch (e) { m = null; }
+        if (noMark) return 'full'; var m = null; try { m = JSON.parse(LS.get(BIG[k]) || 'null'); } catch (e) { m = null; }
         if (!m || m.seq !== baseSeq) return 'stale';   /* a newer full save came meanwhile: this patch is not for it */
-        m.delta = n; LS.set(BIG[k], JSON.stringify(m)); return true;
+        m.delta = n; return LS.set(BIG[k], JSON.stringify(m)) ? true : 'full';   /* no room to note the patch (storage full): the next start would not look for it */
       }, function () { return false; });
     },
     del: function (k) { if (TWIN) return; LS.del(k); LS.del('nfm-seq:' + k); if (BIG[k]) LS.del(BIG[k]); tx('readwrite', function (st) { st.delete(k); if (BIG[k]) st.delete(k + '-delta'); }).catch(function () { /* none */ }); },
     /** Puts a safe copy back: into localStorage, or for the map, nowhere (IndexedDB already holds it) once IndexedDB works. */
-    repair: function (k, r) { if (BIG[k] && idbOK) { LS.set(BIG[k], JSON.stringify({ seq: r.seq, size: r.text.length })); return; } LS.set(k, r.text); LS.set('nfm-seq:' + k, String(r.seq)); },
+    repair: function (k, r) { if (BIG[k] && idbOK) { LS.set(BIG[k], JSON.stringify(r.packed ? { seq: r.seq, size: r.packed.length, packed: 1 } : { seq: r.seq, size: r.text.length })); return; } LS.set(k, r.text); LS.set('nfm-seq:' + k, String(r.seq)); },
     /** The safe copy of key k ({ seq, text }) when it is newer than localStorage's, else null. */
     newer: function (k) {
       var have = +(LS.get('nfm-seq:' + k) || 0);
       return tx('readonly', function (st) { return st.get(k); }).then(function (r) {
         if (r && r.seq) seq = Math.max(seq, r.seq);
-        return r && r.seq > have && typeof r.text === 'string' ? r : null;
+        return r && r.seq > have && (typeof r.text === 'string' || (r.packed && LS.get(k) === null)) ? r : null;   /* packed: a big map whose marker found no room (storage full) */
       }, function () { return null; });
     },
     /** The IndexedDB copy of key k ({ seq, text }) or null. */
@@ -330,6 +330,7 @@ function saveBig() {
         if (r.none || !r.u8) return full();   /* the thread lost its tables (ended, or a newer full save): a full save */
         return SAFE.setDelta('nfm-graph', r.u8, bs.seq).then(function (ok) {
           if (ok === 'stale') throw 0;
+          if (ok === 'full') return full();
           if (!ok) throw 1;
           PACKSAVE.deltas++;
           if (r.u8.length * 4 > bs.len) PACKSAVE.deltas = 99;   /* the patch passed a quarter of the full save: the next one is a full save */

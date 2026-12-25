@@ -47,9 +47,12 @@
   $('b-undo').disabled = true;
   var bootVer = S.gver;
   var newerOne = false;
-  (fromLS ? SAFE.newer('nfm-graph') : Promise.resolve(null)).then(function (r) {   /* the browser lost the newest saves (a crash soon after them): bring back the safe copies */
+  (fromLS ? SAFE.newer('nfm-graph') : Promise.resolve(null)).then(function (r) {
+    if (!r || !r.packed) return r;
+    return undoUnpack({ bytes: r.packed }).then(function (g) { r.g = g; return r; }, function () { return null; });   /* a big map kept as map-file bytes */
+  }).then(function (r) {   /* the browser lost the newest saves (a crash soon after them): bring back the safe copies */
     var g = S.graph;
-    if (r) { try { g = NFMImport.sanitizeGraph(JSON.parse(r.text)); } catch (e) { r = null; g = S.graph; } }
+    if (r) { try { g = r.g ? (NFMLinkCols.pending(r.g) ? r.g : NFMImport.sanitizeGraph(r.g)) : NFMImport.sanitizeGraph(JSON.parse(r.text)); } catch (e) { r = null; g = S.graph; } }
     var vk = 'nfm-v:' + (g.name || 'Untitled');
     return SAFE.newer(vk).then(function (rv) {
       if ((!r && !rv) || S.gver !== bootVer || S.hist.length) return;   /* nothing newer, or a change was already made: that one stands */

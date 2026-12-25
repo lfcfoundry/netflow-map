@@ -273,7 +273,7 @@ var NFMSim = (function () {
     var K = ends.length;
     var dArr = drawer(cfg.arrivals || { dist: 'fixed', a: 1 }), dW = drawer(cfg.linkWeight), dCost = drawer(cfg.linkCost), dDwell = drawer(cfg.dwell);
     var W = new Float64Array(m), cum = new Float64Array(m), nodeTot = new Float64Array(n);
-    var weightsFixed = !dW;
+    var weightsFixed = !dW, byWeight = rule === 'weights' || rule === 'curious', halt = Uint8Array.from(isEnd);   /* halt: the ends, and items whose links out all have weight 0 (nobody goes on, as in the exact odds) */
     var buildCum = function (rng) {
       for (var e = 0; e < m; e++) {
         var w = rule === 'uniform' || rule === 'first' ? 1 : (dW ? dW(rng, e) : base[e]);
@@ -288,7 +288,7 @@ var NFMSim = (function () {
           if (rule === 'softmax') ww = Math.exp((ww - mx) / temp);
           s += ww; cum[k] = s;
         }
-        nodeTot[v] = s;
+        nodeTot[v] = s; if (byWeight && !isEnd[v]) halt[v] = s > 0 ? 0 : 1;
       }
     };
     if (weightsFixed) buildCum(makeRng(1));
@@ -307,8 +307,7 @@ var NFMSim = (function () {
       if (rule === 'curious') {
         var cnt = 0, sum = 0;
         for (k = a; k < b; k++) if (seen[P.to[P.outEdge[k]]] !== stamp) { cnt++; sum += cum[k] - (k > a ? cum[k - 1] : 0); }
-        if (cnt && cnt < od) {
-          if (!(sum > 0)) { var skip = Math.floor(rng() * cnt); for (k = a; k < b; k++) if (seen[P.to[P.outEdge[k]]] !== stamp && skip-- === 0) return P.outEdge[k]; }
+        if (cnt && cnt < od && sum > 0) {
           var x = rng() * sum;
           for (k = a; k < b; k++) if (seen[P.to[P.outEdge[k]]] !== stamp) { x -= cum[k] - (k > a ? cum[k - 1] : 0); if (x <= 0) return P.outEdge[k]; }
           return P.outEdge[b - 1];
@@ -341,7 +340,7 @@ var NFMSim = (function () {
           var v = s, steps = 0, cost = 0;
           seen[v] = stamp; st.visits[v]++;
           if (dDwell && !isEnd[v]) cost += dDwell(rng, v);
-          while (!isEnd[v] && steps < cap) {
+          while (!halt[v] && steps < cap) {
             var e = pickEdge(v, rng);
             st.moves[e]++;
             if (dCost) cost += dCost(rng, e);

@@ -13,6 +13,9 @@ var NFMImport = (function () {
   function dict(o) { var d = Object.create(null); for (var k in o) d[k] = o[k]; return d; }
   function own(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
   var BAD_KEYS = dict({}); BAD_KEYS['__proto__'] = 1; BAD_KEYS['constructor'] = 1; BAD_KEYS['prototype'] = 1;
+  /** Columns with a name JavaScript keeps for itself come in under a safe one ("constructor (column)"), so no data is left out. */
+  function safeKey(k) { return BAD_KEYS[k] ? k + ' (column)' : k; }
+  function safeNote(r, k) { var t = 'The name "' + k + '" cannot be used for a column, so that column came in as "' + safeKey(k) + '".'; if (r.notes.indexOf(t) < 0) r.notes.push(t); }
 
   /* ------------------------------------------------------------ builder: one place that makes nodes and edges safely */
   function Builder(name, opts) {
@@ -317,6 +320,7 @@ var NFMImport = (function () {
       if (first.some(function (c) { return c.trim() && later.has(c.trim().toLowerCase()); })) hasHeader = false;
     }
     var headers = hasHeader ? first.map(function (c, i) { return c.trim() || 'column ' + (i + 1); }) : first.map(function (_, i) { return 'column ' + (i + 1); });
+    var kept = []; headers = headers.map(function (h) { if (BAD_KEYS[h]) kept.push(h); return safeKey(h); });
     var renamed = [], seenNames = new Set();   // two columns with one name would overwrite each other: the later one gets a number
     headers = headers.map(function (h) {
       if (!seenNames.has(h)) { seenNames.add(h); return h; }
@@ -357,7 +361,7 @@ var NFMImport = (function () {
       if (v >= 0) { cols.valence = v; used[v] = 1; }
       if (s >= 0) { cols.start = s; used[s] = 1; }
     }
-    return { mode: mode, cols: cols, header: hasHeader, headers: headers, renamed: renamed, guessedHeader: hasHeader && !knownNames };
+    return { mode: mode, cols: cols, header: hasHeader, headers: headers, renamed: renamed, kept: kept, guessedHeader: hasHeader && !knownNames };
   }
   function sameLabels(rows) {
     var cn = new Set(rows[0].slice(1).map(function (c) { return c.trim().toLowerCase(); })), n = 0;
@@ -445,6 +449,7 @@ var NFMImport = (function () {
     }
     if (badNum) B.r.notes.push(badNumNote(badNum));
     if (rows.unclosed) B.r.notes.push('A quote was never closed; the rest of the file was read as one cell.');
+    (map.kept || []).forEach(function (k) { safeNote(B.r, k); });
     if (map.renamed && map.renamed.length) B.r.notes.push(map.renamed.length + ' column' + (map.renamed.length === 1 ? ' had' : 's had') + ' the same name as an earlier one and ' + (map.renamed.length === 1 ? 'was' : 'were') + ' renamed so nothing is overwritten: ' + map.renamed.slice(0, 5).map(function (x) { return '"' + x + '"'; }).join(', ') + '.');
     if (!B.g.edges.length && rowCount) B.r.notes.push('No links were found. Check which columns are "from" and "to" in the table settings.');
     var out = B.done('table');
@@ -499,7 +504,7 @@ var NFMImport = (function () {
     var nodeProps = function (o) {
       var attrs = {}, skip = NODE_SKIP;
       var ks = Object.keys(o), ki, k;
-      for (ki = 0; ki < ks.length; ki++) { k = ks[ki]; if (!skip[k] && !BAD_KEYS[k] && scalar(o[k]) !== undefined) attrs[k] = o[k]; }
+      for (ki = 0; ki < ks.length; ki++) { k = ks[ki]; if (!skip[k] && scalar(o[k]) !== undefined) { if (BAD_KEYS[k]) safeNote(B.r, k); attrs[safeKey(k)] = o[k]; } }
       var g = scalar(pick(o, GROUP_NAMES));
       return { label: scalar(pick(o, NLABEL_NAMES)), group: g === undefined ? '' : String(g), valence: valenceOf(scalar(pick(o, VALENCE_NAMES))), attrs: attrs };
     };
@@ -521,7 +526,7 @@ var NFMImport = (function () {
         else {
           a = edgeFrom(e); b = edgeTo(e);
           var ks = Object.keys(e), ki, k, v;
-          for (ki = 0; ki < ks.length; ki++) { k = ks[ki]; v = e[k]; if (!EDGE_SKIP[k] && !BAD_KEYS[k] && v !== null && v !== '' && scalar(v) !== undefined) { if (!xattrs) xattrs = {}; xattrs[k] = v; } }
+          for (ki = 0; ki < ks.length; ki++) { k = ks[ki]; v = e[k]; if (!EDGE_SKIP[k] && v !== null && v !== '' && scalar(v) !== undefined) { if (!xattrs) xattrs = {}; if (BAD_KEYS[k]) safeNote(B.r, k); xattrs[safeKey(k)] = v; } }
         }
         if (a === null || b === null) { B.r.skippedLinks++; return; }
         var ra = refId(a, nodeList), rb = refId(b, nodeList);
@@ -862,9 +867,8 @@ var NFMImport = (function () {
         while ((am = ATTR.exec(body.slice(sp)))) {
           if (am[1] === undefined) continue;
           var v = xmlDecode(am[2] !== undefined ? am[2] : am[3]), an = am[1], ac = an.indexOf(':');
-          if (BAD_KEYS[an]) continue;
-          attrs[an] = v;
-          if (ac >= 0 && !(an.slice(ac + 1) in attrs) && !BAD_KEYS[an.slice(ac + 1)]) attrs[an.slice(ac + 1)] = v;
+          attrs[safeKey(an)] = v;
+          if (ac >= 0 && !own(attrs, safeKey(an.slice(ac + 1)))) attrs[safeKey(an.slice(ac + 1))] = v;
         }
       }
       var local = col >= 0 ? nm.slice(col + 1) : nm;
@@ -897,7 +901,7 @@ var NFMImport = (function () {
     if (LABEL_NAMES[ln] && !target.label) target.label = String(val);
     else if (isNode && GROUP_NAMES[ln] && !target.group) target.group = String(val);
     else if (!isNode && WEIGHT_NAMES[ln] && target.weight === undefined && weightOf(val) !== undefined) target.weight = weightOf(val);
-    else if (!BAD_KEYS[name] && Object.keys(target.attrs).length < MAX_ATTRS) target.attrs[name] = typeof val === 'string' ? typed(val, type) : val;
+    else if (Object.keys(target.attrs).length < MAX_ATTRS) target.attrs[safeKey(name)] = typeof val === 'string' ? typed(val, type) : val;
   }
 
   function importGraphML(text, name, opts) {

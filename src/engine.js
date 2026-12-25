@@ -67,17 +67,17 @@ var NFMEngine = (function () {
       var a = index.get(e.from), b = index.get(e.to);
       if (a === undefined || b === undefined) continue;
       if (me) { var mv = C.numOf(e, me.ch); if (mv === mv && mv < me.min) continue; }
-      var wt = Number(e.weight), gone = false;
+      var wt = Number(e.weight), gone = false, none = e.weight === null || e.weight === '';
       if (st !== undefined && st !== null && e.vals) {
         var sv = e.vals[st];
         if (sv === null || sv === undefined || !(sv > 0)) { if (opts.onlyPresent) continue; sv = 0; gone = true; }
-        wt = sv;
+        wt = sv; none = false;
         if (!stEdges) stEdges = graph.edges.slice();
         stEdges[k] = Object.assign({}, e, { weight: sv, absent: gone });
       }
       f[m] = a; t[m] = b; eo[m] = k;
       rw[m] = isFinite(wt) ? wt : 1;
-      w[m] = opts.weights && isFinite(wt) && wt > 0 ? wt : 1;
+      w[m] = opts.weights && !none && isFinite(wt) && wt >= 0 ? wt : 1;   /* 0 means nobody goes that way; no weight at all, or one below 0, counts as 1 */
       m++;
     }
     var P = {
@@ -290,6 +290,7 @@ var NFMEngine = (function () {
         for (k = P.outStart[u]; k < P.outStart[u + 1]; k++) {
           e = P.outEdge[k];
           var w = P.to[e], flow = xu * p[e];
+          if (flow === 0) continue;   /* nobody goes that way; listing the item anyway would double the list at every step */
           moves[e] += flow;
           if (y[w] === 0) nxt.push(w);
           y[w] += flow; mass += flow;
