@@ -8,6 +8,8 @@ Tested one browser at a time in Firefox 158.0, ungoogled-chromium 156.0.8078.79 
 
 ## December 25
 
+- Both online tours (2026.12.25.0228) now follow two real examples from start to end: Senators Robert Byrd and Susan Collins, and South Korea and Chad. You see them before anything moves, and Back, Pause and Forward are always there.
+- Fixed (2026.12.25.0228): turning all years at once in the Alike tab could push a corner of the picture past the edge for a moment, and the name of a picked dot could be cut off at the side.
 - Fixed (2026.12.25.0045): in dark mode the color key under the Alike pictures could show the light colors while the dots had the dark ones.
 - The map moves evenly now (2026.12.25.0007) when you press Fit, zoom with the wheel, let go of a drag, or turn the Alike network. Before, some steps were longer than others, which looked like stutter.
 - On screens faster than 60 FPS (2026.12.25.0007), zooming and sliding take the same time as on any other screen. Before, they ran faster there.

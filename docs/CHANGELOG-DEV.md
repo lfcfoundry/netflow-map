@@ -4,6 +4,19 @@ Copyright (c) 2026 LFC Foundry. MIT License.
 
 What changed in each build, newest first, for developers, in three depths: Quick (what changed and whether saved files, saved layouts or settings are affected), Details (where it lives, numbers with the browser named) and Deep (design reasons, tests, what was tried). People who use the app read CHANGELOG.md. Builds are stamped `year.month.day.HHMM` (US Eastern). Builds before 2026.10.26 are backfilled from the build log; their Details give the browsers each build was tested in, and docs/BENCHMARKS.md holds the measurements.
 
+## 2026.12.25.0228 · Tours with Back, Pause and Forward
+
+### Quick
+No format change. New calls for pages that show the app: `NFM.alike.hold(on)`, `NFM.alike.follow([names])`, `NFM.alike.fit()`.
+
+### Details
+`docs/testers/tour.js` plays a list of scenes (`TOUR.scenes`: name, seconds, checks, starting state, run). The tour has its own clock, so Pause stops the waiting, the movements and, through `hold`, the picture. Back and Forward end the running scene and `pose()` puts the app into the starting state of the next one, so any scene can start from any other. Results of a scene seen twice are replaced; skipped scenes say so. Left, Right and Space work too.
+`src/app/38-lineup.js`: followed items get a ring, a name and a strong line in the view of all years, without fading the others. `steady()` now limits the zoom to what fits, because a fast turn could run ahead of the spring. `src/app/38-labels.js`: an item with `stay` never has its name cut off by the edge, changes sides when it would cover its own dot, and gets a few more looks after it stops, because the picture used to stand still before its name was back.
+Drawing work per picture with two followed senators, against 2026.12.25.0045 without them: Chromium 156 0.8 and 0.8 ms (playing years), 1.8 and 1.9 (turning); Firefox 158 2.2 and 2.4, 6.0 and 6.7; WebKitGTK 2.54.5 1.0 and 1.0, 2.6 and 2.7. Pictures per second did not change in any of them.
+
+### Deep
+Every step was reached with Forward, with Back (every second one while paused) and by five quick taps, on both pages in the three browsers: the picture has to be there, stand still while paused, and belong to the step the page names. A pause that fell into a change of scene used to freeze an empty picture; it now waits for the new one.
+
 ## 2026.12.25.0045 · The Alike color key follows dark and light
 
 ### Quick

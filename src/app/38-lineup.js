@@ -42,18 +42,20 @@ function LineUp(o) {
     var n = D.layers.length, deep = n > 1 ? (l / (n - 1) - .5) : 0, half = G.W / 2 * .93, X = (x - .5) * 2 * half, Z = -deep * G.high * G.long, cy = Math.cos(yaw), sy = Math.sin(yaw), x1 = X * cy + Z * sy, z1 = Z * cy - X * sy, ct = Math.cos(tilt), st = Math.sin(tilt), y1 = up * ct + z1 * st, z2 = z1 * ct - up * st, p = 1 / Math.max(.4, 1 + z2 / (G.W * 3.4));
     return [w / 2 + (x1 * p - Q[0]) * Q[2], h / 2 + 8 + (-y1 * p - Q[1]) * Q[2], p * Q[2], z2];
   }
-  var Q = [0, 0, 1];
+  var Q = [0, 0, 1], ends = null;
   /* keeps the whole floor in the picture however it is turned */
   function frame(w, h, top) {
     Q = [0, 0, 1]; var L = D.layers.length - 1, x1 = 1e9, x2 = -1e9, y1 = 1e9, y2 = -1e9; [[0, 0], [1, 0], [0, L], [1, L]].forEach(function (k) { [0, top].forEach(function (up) { var q = view3(k[0], k[1], up, w, h), x = q[0] - w / 2, y = q[1] - h / 2 - 8; x1 = Math.min(x1, x); x2 = Math.max(x2, x); y1 = Math.min(y1, y); y2 = Math.max(y2, y); }); });
-    Q = [(x1 + x2) / 2, (y1 + y2) / 2, Math.min(2.4, (w - 56) / (x2 - x1), (h - 74) / (y2 - y1))];
+    Q = [(x1 + x2) / 2, (y1 + y2) / 2, Math.min(2.4, (w - 56) / (x2 - x1), (h - 74) / (y2 - y1))]; ends = [x1, x2, y1, y2];
   }
   /* the same, on a soft spring, so a turn never makes the picture pump */
   function steady(w, h, top, dt) {
-    var was = Q; frame(w, h, top); if (!Qv) { Qv = [0, 0, 0]; return false; } var to = Q, W0 = 7, s = dt / 1000, e = Math.exp(-W0 * s), mv = false; Q = to.map(function (q, k) { var x = was[k] - q, c = Qv[k] + W0 * x, n = q + (x + c * s) * e; Qv[k] = (Qv[k] - W0 * c * s) * e; if (Math.abs(n - q) > (k < 2 ? .2 : .001)) mv = true; return n; }); return mv;
+    var was = Q; frame(w, h, top); if (!Qv) { Qv = [0, 0, 0]; return false; } var to = Q, W0 = 7, s = dt / 1000, e = Math.exp(-W0 * s), mv = false; Q = to.map(function (q, k) { var x = was[k] - q, c = Qv[k] + W0 * x, n = q + (x + c * s) * e; Qv[k] = (Qv[k] - W0 * c * s) * e; if (Math.abs(n - q) > (k < 2 ? .2 : .001)) mv = true; return n; });
+    Q[2] = Math.min(Q[2], (w / 2 - 12) / Math.max(1, Q[0] - ends[0], ends[1] - Q[0]), (h / 2 - 21) / Math.max(1, Q[1] - ends[2], ends[3] - Q[1])); return mv;   /* a fast turn may run ahead of the spring, but never past the edge */
   }
   /** One frame. c: the drawing surface; s: { w, h, dpr, now, phone, cam, co, hot (picked item or -1), tween } Returns true while anything moves. */
   function paint(c, s) {
+    var also = s.follow || new Set();   /* items a tour follows: ringed, named and with a dark line, while everyone else stays as they are */
     var w = s.w, h = s.h, phone = s.phone, co = s.co, dt = Math.min(50, s.now - last || 16), L = D.layers.length, moving = false, i, l; last = s.now; fit(w, h, phone);
     var tg = wantAll ? 1 : 0; if (all !== tg) { all = tg > all ? Math.min(1, all + dt / 1500) : Math.max(0, all - dt / 1100); moving = true; }
     if (home) { yaw += (0 - yaw) * .1; tilt += (.8 - tilt) * .1; moving = true; if (Math.abs(yaw) < .003 && Math.abs(tilt - .8) < .003) { yaw = 0; tilt = .8; home = false; } }
@@ -79,9 +81,11 @@ function LineUp(o) {
     if (g < .001) for (i = 0; i < o.n; i++) { var ha = G.x[a][i] >= 0, hb = G.x[b][i] >= 0; if (!ha && !hb) continue; var u = ha && hb ? f : ha ? 0 : 1, al = ha && hb ? 1 : ha ? clamp(1 - f * 1.7, 0, 1) : clamp(f * 1.7 - .7, 0, 1), lift = ha && hb ? 0 : (ha ? f : 1 - f) * 16; add(px(mix(G.x[a][i], G.x[b][i], u)), G.floor - G.d / 2 - mix(V.y[a][i], V.y[b][i], u) * rise - lift, r1, al * (.1 + .9 * V.on[i]), i, cur, 0); }
     if (g > .5 && Math.abs(yaw) > .02) marks.sort(function (p, q) { return q[6] - p[6]; });
     if (g > .02) {   /* one thin line for each item through its years, so the years read as streams */
-      for (l = 1; l < L; l++) for (i = 0; i < o.n; i++) { var p = spots[(l - 1) * o.n + i], m = spots[l * o.n + i], me = i === hot; if (!p || !m) continue; c.globalAlpha = (me ? mix(.1, 1, dim) : mix(.1, .03, dim)) * Math.min(p[3], m[3]); c.lineWidth = me ? 1 + 2 * dim : 1; c.strokeStyle = me && dim > .5 ? co.fg : o.hue(o.tint(i)); c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(m[0], m[1]); c.stroke(); }
+      for (l = 1; l < L; l++) for (i = 0; i < o.n; i++) { var p = spots[(l - 1) * o.n + i], m = spots[l * o.n + i], me = i === hot; if (!p || !m || also.has(i) && !me) continue; c.globalAlpha = (me ? mix(.1, 1, dim) : mix(.1, .03, dim)) * Math.min(p[3], m[3]); c.lineWidth = me ? 1 + 2 * dim : 1; c.strokeStyle = me && dim > .5 ? co.fg : o.hue(o.tint(i)); c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(m[0], m[1]); c.stroke(); }
     }
+    if (g > .02) also.forEach(function (i) { if (i === hot) return; c.lineWidth = 2.6; c.strokeStyle = co.fg; for (l = 1; l < L; l++) { var p = spots[(l - 1) * o.n + i], m = spots[l * o.n + i]; if (!p || !m) continue; c.globalAlpha = .95 * Math.min(p[3], m[3]); c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(m[0], m[1]); c.stroke(); } });
     marks.forEach(function (m) { var me = m[4] === hot; c.globalAlpha = m[3] * (me ? 1 : 1 - .7 * dim); c.fillStyle = o.hue(o.tint(m[4])); c.beginPath(); c.arc(m[0], m[1], me ? m[2] + (m[2] * .5 + 1) * dim : m[2], 0, 7); c.fill(); if (!me && g < .5 && m[2] > 3) { c.lineWidth = 1; c.strokeStyle = co.bg; c.stroke(); } if (me) { c.globalAlpha = dim; c.lineWidth = 2; c.strokeStyle = co.fg; c.stroke(); } });
+    if (also.size) marks.forEach(function (m) { if (!also.has(m[4]) || m[4] === hot) return; c.globalAlpha = m[3]; c.fillStyle = o.hue(o.tint(m[4])); c.beginPath(); c.arc(m[0], m[1], m[2] * 1.4 + .6, 0, 7); c.fill(); c.lineWidth = 2; c.strokeStyle = co.fg; c.stroke(); });
     /* the averages: a flag under the dots for one year, a thick line through all of them */
     var small = phone ? 12 : 13.5, low = G.low; c.textBaseline = 'middle'; c.lineJoin = 'round';
     var text = function (str, x, y, al, ink, font, align) { if (al < .02) return; c.globalAlpha = al; c.font = font; c.textAlign = align || 'center'; c.lineWidth = 4; c.strokeStyle = co.bg; c.strokeText(str, x, y); c.fillStyle = ink; c.fillText(str, x, y); };
@@ -104,10 +108,10 @@ function LineUp(o) {
     /* names: whoever stands farthest from their own group, toward the other one; in the view of all years, only the picked one */
     var list = [], v = D.layers[cur].v, dots = [], M = G.mean[cur]; marks.forEach(function (m) { if (m[3] > .3) dots.push([m[0], m[1], m[2], m[4]]); });
     marks.forEach(function (m) {
-      var i = m[4], p = 0; if (i === s.hot) { if (g > .5 && m[5] !== lastYear(i)) return; p = 2000; } else { if (s.only || g > .02 || !o.on(i) || v[i] !== v[i]) return; var own = groups.findIndex(function (z) { return z[1] === o.tint(i); }); if (groups.length >= 2 && own >= 0 && own < 2) { var u = pos(v[i]), far = Math.abs(u - M[own]) / Math.max(.08, Math.abs(M[own] - M[1 - own])); if ((u - M[own]) * (M[1 - own] - M[own]) > 0 && far > .2) p = 100 * far; } else if (groups.length < 2) { var u2 = G.x[cur][i]; p = 60 * Math.abs(u2 - .5) * 2; if (G.y[cur][i] > 0) p = 0; } }
-      if (p) list.push({ id: i, x: m[0], y: m[1], r: m[2], p: p, text: o.name(i), ink: o.hue(o.tint(i)), big: p >= 1000, sides: m[0] < w * .55 ? [0, 2] : [1, 2], hold: goT === null || p >= 1000 || Math.abs(t - Math.round(t)) < .1, speed: 0, busy: 3 });
+      var i = m[4], p = 0; if (i === s.hot || also.has(i)) { if (g > .5 && m[5] !== lastYear(i)) return; p = i === s.hot ? 2000 : 1500; } else { if (s.only || g > .02 || !o.on(i) || v[i] !== v[i]) return; var own = groups.findIndex(function (z) { return z[1] === o.tint(i); }); if (groups.length >= 2 && own >= 0 && own < 2) { var u = pos(v[i]), far = Math.abs(u - M[own]) / Math.max(.08, Math.abs(M[own] - M[1 - own])); if ((u - M[own]) * (M[1 - own] - M[own]) > 0 && far > .2) p = 100 * far; } else if (groups.length < 2) { var u2 = G.x[cur][i]; p = 60 * Math.abs(u2 - .5) * 2; if (G.y[cur][i] > 0) p = 0; } }
+      if (p) list.push({ id: i, x: m[0], y: m[1], r: m[2], p: p, text: o.name(i), ink: o.hue(o.tint(i)), big: p >= 1000, sides: m[0] < w * .55 ? [0, 2] : [1, 2], hold: goT === null || p >= 1000 || Math.abs(t - Math.round(t)) < .1, speed: 0, busy: 3, stay: p >= 1000 });
     });
-    list.sort(function (p, q) { return q.p - p.p; }); if (names.draw(c, list.slice(0, 40), { w: w, h: G.floor + 4, dpr: s.dpr, now: s.now, phone: phone, fg: co.fg, bg: co.bg, cap: phone ? 6 : 12, dots: dots, keepOff: [[0, 0, phone ? 200 : 250, head + 28], [w - 110, 0, w, 46]] })) moving = true;
+    list.sort(function (p, q) { return q.p - p.p; }); if (names.draw(c, list.slice(0, 40), { w: w, h: g > .5 ? h - 24 - G.low : G.floor + 4, dpr: s.dpr, now: s.now, phone: phone, fg: co.fg, bg: co.bg, cap: phone ? 6 : 12, dots: dots, keepOff: [[0, 0, phone ? 200 : 250, head + 28], [w - 110, 0, w, 46]] })) moving = true;
     c.globalAlpha = 1; return moving;
   }
   function lastYear(i) { for (var l = D.layers.length - 1; l >= 0; l--) if (D.layers[l].v[i] === D.layers[l].v[i]) return l; return -1; }
