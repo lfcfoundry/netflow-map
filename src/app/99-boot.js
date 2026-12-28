@@ -68,7 +68,7 @@
     }, function () { /* no IndexedDB: it stays in localStorage */ });
   });
   var engineUp = false;
-  client.start().then(function () { engineUp = true; if (window.NFMReport) window.NFMReport.mark('engine-ready'); client.setTune(S.tune); client.setGraph(S.graph); maybeAskTune(); if (S.tab === 'map') refreshMap('boot'); });
+  client.start().then(function () { engineUp = true; if (window.NFMReport) window.NFMReport.mark('engine-ready'); client.setTune(S.tune); client.setGraph(S.graph); maybeAskTune(); if (S.tab === 'map') refreshMap('boot'); return receiveWorkbenchHandoff(); });
   /* The quick test of each drawing path (a WebGL 2 test drawing, about 20 to 30 ms) runs once in an idle moment after start, so the first Map is not held up by it. Its WebGL 2 canvas is kept for the first drawing to adopt, so the browser does not build a second context. The answer is the same one the Map would get itself. */
   setTimeout(function () {
     var waited = 0, run = function () {
