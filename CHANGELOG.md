@@ -6,6 +6,10 @@ What changed in Netflow Map, in plain words, newest first. Developer notes, in t
 
 Tested one browser at a time in Firefox 158.0, ungoogled-chromium 156.0.8078.79 and WebKitGTK 2.54.5 (the December 17 build; earlier builds used Firefox 158.0, ungoogled-chromium 155 and WebKitGTK 2.52.6). Not tested for any build: Safari itself, any iPhone, Chrome on a phone.
 
+## December 28
+
+- **2026.12.28.1425**: Open a CSV sent from LFCP Workbench directly in Netflow Map; the one-time handoff stays in this browser. Tested in ungoogled Chromium 156.0.8078.79.
+
 ## December 25
 
 - The guided tours (2026.12.25.1722) keep the names you follow clear of the dots: each hangs above the picture on a thin line to its dot.

@@ -73,6 +73,36 @@ function importOptions() { return { format: $('fmt').value, outlineSeparate: $('
 function busy(msg) { var c = $('report'); c.hidden = false; $('stats').textContent = ''; mount($('notes'), h('li', null, msg)); $('mapping').hidden = true; }
 function renderError(msg) { var c = $('report'); c.hidden = false; $('stats').textContent = ''; $('mapping').hidden = true; mount($('notes'), h('li', null, [h('b', null, 'I could not read that. '), msg])); }
 
+/* Workbench and Netflow Map are served from the same site origin. The CSV stays in this browser's IndexedDB; the URL carries only its one-time key. */
+function receiveWorkbenchHandoff() {
+  var match = /(?:^|[&#])workbench=([A-Za-z0-9_-]{1,100})(?:&|$)/.exec(location.hash);
+  if (!match) return Promise.resolve();
+  var id = match[1]; history.replaceState(null, '', location.pathname + location.search); showTab('data'); busy('Receiving the table from Workbench…');
+  return new Promise(function (resolve, reject) {
+    var req;
+    try { req = indexedDB.open('lfc-handoff', 1); } catch (e) { reject(e); return; }
+    req.onupgradeneeded = function () { if (!req.result.objectStoreNames.contains('t')) req.result.createObjectStore('t'); };
+    req.onerror = function () { reject(req.error || new Error('The browser could not open its local handoff storage.')); };
+    req.onsuccess = function () {
+      var db = req.result, tx, record = null;
+      try {
+        tx = db.transaction('t', 'readwrite'); var store = tx.objectStore('t'), get = store.get(id);
+        get.onsuccess = function () { record = get.result || null; if (record) store.delete(id); };
+      } catch (e) { db.close(); reject(e); return; }
+      tx.oncomplete = function () { db.close(); if (!record) reject(new Error('The table sent from Workbench is no longer waiting. Return to Workbench and send it again.')); else resolve(record); };
+      tx.onerror = tx.onabort = function () { db.close(); reject(tx.error || new Error('The browser could not read the table sent from Workbench.')); };
+    };
+  }).then(function (record) {
+    if (typeof record.csv !== 'string') throw new Error('The Workbench handoff has no CSV table. Send it again from Workbench.');
+    if (record.csv.length > MAX_ONE) throw new Error('The table sent from Workbench is over Netflow Map’s 60 MB import limit.');
+    if (record.at && Date.now() - record.at > 86400000) throw new Error('The table sent from Workbench has expired. Return to Workbench and send it again.');
+    var mode = document.querySelector('input[name=mode][value=replace]'); if (mode) mode.checked = true;
+    $('fmt').value = 'table';
+    var name = String(record.title || 'Workbench table').replace(/^Data:\s*/, '').slice(0, 180); if (!/\.csv$/i.test(name)) name += '.csv';
+    return ingest([{ name: name, text: record.csv }], { format: 'table', name: name.replace(/\.csv$/i, '') }, true);
+  }).catch(function (e) { renderError('The table sent from Workbench could not be opened. ' + String(e && e.message || e).replace(/^Error: /, '')); });
+}
+
 /* Files under this many characters are read on the page: a round trip to the worker costs more than reading them (2,000 items: 28 ms on the page, 38 ms through the worker; 8,000 items: 85 and 104). */
 var WORKER_READ_MIN = 1000000;
 /** Everything that brings data in goes through here. */
