@@ -4,6 +4,15 @@ Copyright (c) 2026 LFC Foundry. MIT License.
 
 What changed in each build, newest first, for developers, in three depths: Quick (what changed and whether saved files, saved layouts or settings are affected), Details (where it lives, numbers with the browser named) and Deep (design reasons, tests, what was tried). People who use the app read CHANGELOG.md. Builds are stamped `year.month.day.HHMM` (US Eastern). Builds before 2026.10.26 are backfilled from the build log; their Details give the browsers each build was tested in, and docs/BENCHMARKS.md holds the measurements.
 
+## 2026.12.31.0350 · WebKitGTK: a save cut off by leaving no longer blocks storage
+
+### Quick
+A big map opens again in WebKitGTK after the page is left right after an edit. Saved files and settings are unaffected.
+
+### Details
+- `src/app/00-core.js` `tx()`: every transaction calls `commit()` once its requests are made. Without it, WebKitGTK kept the unfinished write of a page it had set aside (for the Back button), and every later read of the store waited for good.
+- Still open in WebKitGTK 2.54.5: a write begun as the page is left (nfm-graph-late) is not kept, so that visit's last edit to a big map can be lost. The Back button brings it back, and edits a few seconds old are kept.
+
 ## 2026.12.31.0323 · Pause for the GIF preview, leaving a big map, and three rare unreadable cases
 
 ### Quick

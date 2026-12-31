@@ -187,6 +187,7 @@ var SAFE = (function () {
       return new Promise(function (res, rej) {
         var t; try { t = db.transaction('s', mode, { durability: 'strict' }); } catch (e) { t = db.transaction('s', mode); }
         var out = f(t.objectStore('s'));
+        if (t.commit) try { t.commit(); } catch (e) { /* it ends by itself */ }   /* asks for the end at once: a page left before then never asks, and WebKitGTK keeps its unfinished write in the way of every later visit */
         t.oncomplete = function () { res(out && out.result); }; t.onerror = t.onabort = function () { rej(t.error || new Error('aborted')); };
       });
     });
