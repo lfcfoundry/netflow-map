@@ -34,13 +34,14 @@
   if (savedLS === null && LS.get('nfm-graph-at')) {
     var reading = window.NFM_EARLY ? window.NFM_EARLY.then(function (x) { if (x && x.db) SAFE.adopt(x.db); return x && x.r && (typeof x.r.text === 'string' || x.r.packed) ? x.r : SAFE.read('nfm-graph'); }) : SAFE.read('nfm-graph');
     var couldNotRead = function () { S.savedHeld = true; rest(null, false); showHeld(); };
-    new Promise(function (res, rej) { var slow = setTimeout(rej, 10000); reading.then(function (r) { clearTimeout(slow); res(r); }, function (e) { clearTimeout(slow); rej(e); }); })   /* a database that never answers counts as one that cannot be read */
+    var inTime = function (p) { return new Promise(function (res, rej) { var slow = setTimeout(rej, 10000); p.then(function (r) { clearTimeout(slow); res(r); }, function (e) { clearTimeout(slow); rej(e); }); }); };
+    inTime(reading)   /* a database that never answers counts as one that cannot be read */
       .then(function (r) {
         if (r && r.packed) {   /* a big map kept as map-file bytes (src/app/00-core.js saveBig) */
           var mk = null; try { mk = JSON.parse(LS.get('nfm-graph-at') || 'null'); } catch (e) { mk = null; }
           var whole = tablesToGraph;
           /* with a patch kept after the full save (src/app/00-core.js saveBig): base plus patch; any trouble with it and the full save alone comes back. Either way a full save is made soon, so the next start reads one plain file. */
-          return Promise.all([mk && mk.delta ? SAFE.read('nfm-graph-delta') : null, SAFE.read('nfm-graph-late')]).then(function (both) {
+          return inTime(Promise.all([mk && mk.delta ? SAFE.read('nfm-graph-delta') : null, SAFE.read('nfm-graph-late')])).then(function (both) {
             var dr = both[0], late = both[1];
             if (late && late.raw && late.seq > r.seq && !(dr && dr.seq > late.seq)) return { g: late.raw, patched: true };   /* written as the page was left: the newest */
             if (!dr || !dr.delta || dr.baseSeq !== r.seq) return undoUnpack({ bytes: r.packed }).then(function (g) { return { g: g, patched: false }; });
@@ -80,8 +81,8 @@
     return undoUnpack({ bytes: r.packed }).then(function (g) { r.g = g; return r; }, function () { return null; });   /* a big map kept as map-file bytes */
   }).then(function (r) {   /* the browser lost the newest saves (a crash soon after them): bring back the safe copies */
     var g = S.graph;
-    if (S.savedHeld && !r) showHeld();
     if (r) { try { g = r.g ? (NFMLinkCols.pending(r.g) ? r.g : NFMImport.sanitizeGraph(r.g)) : NFMImport.sanitizeGraph(JSON.parse(r.text)); } catch (e) { r = null; g = S.graph; } }
+    if (S.savedHeld && !r) showHeld();   /* after the copy above is read: it may be damaged too */
     var vk = 'nfm-v:' + (g.name || 'Untitled');
     return SAFE.newer(vk).then(function (rv) {
       if ((!r && !rv) || S.gver !== bootVer || S.hist.length) return;   /* nothing newer, or a change was already made: that one stands */

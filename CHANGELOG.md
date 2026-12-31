@@ -8,6 +8,7 @@ Tested one browser at a time in Firefox 158.0, ungoogled-chromium 156.0.8078.79 
 
 ## December 31
 
+- When a saved map is damaged in both places, or a big one stops answering part way, a message now says so (before, nothing showed). GIF export uses less memory, and the GIF is byte for byte the same (2026.12.31.1038).
 - A very big map opens again in Chromium after you close the browser (2026.12.31.0409). Version 0350 could stay on an empty page there; the saved map itself was never harmed.
 - In WebKitGTK, a very big map opens again after you leave right after an edit (2026.12.31.0350). An edit made in the last moment before leaving can still be missed there.
 - The finished GIF preview has a Pause button. It holds the first picture, and Play starts the animation over (2026.12.31.0323). The file type now says that most apps play a GIF, and some email programs show only its first picture.
