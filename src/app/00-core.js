@@ -170,14 +170,14 @@ function saveWarn(kind) {
  * written to localStorage (an IndexedDB write may not finish then); the next start moves it over and removes it.
  */
 var SAFE = (function () {
-  var dbP = null, seq = 0, idbOK = false, BIG = { 'nfm-graph': 'nfm-graph-at' }, going = false, flying = null, noMark = false;   /* noMark: the marker of the last full save found no room (storage full) */   /* flying: the map save whose IndexedDB write has not finished */
+  var dbP = null, db = null, seq = 0, idbOK = false, BIG = { 'nfm-graph': 'nfm-graph-at' }, going = false, flying = null, noMark = false;   /* noMark: the marker of the last full save found no room (storage full) */   /* flying: the map save whose IndexedDB write has not finished */
   function open() {
     if (dbP) return dbP;
     dbP = new Promise(function (res, rej) {
       if (TWIN || typeof indexedDB === 'undefined') return rej(new Error('no IndexedDB'));
       var q; try { q = indexedDB.open('netflow-map-saves', 1); } catch (e) { return rej(e); }
       q.onupgradeneeded = function () { q.result.createObjectStore('s'); };
-      q.onsuccess = function () { idbOK = true; res(q.result); }; q.onerror = function () { rej(q.error); }; q.onblocked = function () { rej(new Error('blocked')); };
+      q.onsuccess = function () { idbOK = true; db = q.result; res(db); }; q.onerror = function () { rej(q.error); }; q.onblocked = function () { rej(new Error('blocked')); };
     });
     dbP.catch(function () { /* no safe copy: localStorage alone, as before */ });
     return dbP;
@@ -196,7 +196,7 @@ var SAFE = (function () {
   return {
     ready: open,
     /** Takes the connection the page's first script opened (NFM_EARLY in the page head), so it is not opened twice. */
-    adopt: function (db) { if (!dbP && db) { idbOK = true; dbP = Promise.resolve(db); } },
+    adopt: function (d) { if (!dbP && d) { idbOK = true; db = d; dbP = Promise.resolve(d); } },
     /** Saves text under a key: localStorage plus the IndexedDB copy, or for the map (BIG) IndexedDB plus a marker. False when nothing could keep it. */
     set: function (k, text) {
       if (TWIN) return true;
@@ -205,7 +205,7 @@ var SAFE = (function () {
         LS.set(BIG[k], JSON.stringify({ seq: n, size: text.length }));
         var me = flying = { k: k, text: text, n: n };
         if (going) spill(me);   /* the page is going away: a sure copy too, moved over at the next start */
-        tx('readwrite', function (st) { st.put({ seq: n, text: text }, k); st.delete(k + '-delta'); }).then(function () {
+        tx('readwrite', function (st) { st.put({ seq: n, text: text }, k); st.delete(k + '-delta'); st.delete(k + '-late'); }).then(function () {
           if (flying === me) flying = null;
           if (LS.get(k) !== null && +(LS.get('nfm-seq:' + k) || 0) <= n) { LS.del(k); LS.del('nfm-seq:' + k); }   /* an older or spilled copy is not needed now */
         }, function () { if (flying === me) flying = null; spill(me); });   /* IndexedDB refused it: localStorage, as before */
@@ -222,7 +222,13 @@ var SAFE = (function () {
       var n = next(), was = LS.get(BIG[k]), mark = JSON.stringify({ seq: n, size: u8.length, packed: 1 });
       noMark = !LS.set(BIG[k], mark);
       /* the older copies go only once this one is kept: a page that closes first, or a refusal, leaves the last good copy */
-      return tx('readwrite', function (st) { st.put({ seq: n, packed: u8 }, k); st.delete(k + '-delta'); }).then(function () { LS.del(k); LS.del('nfm-seq:' + k); return n; }, function () { if (LS.get(BIG[k]) === mark) { if (was === null) LS.del(BIG[k]); else LS.set(BIG[k], was); } return false; });   /* resolves to the save number; a patch kept for an older full save goes */
+      return tx('readwrite', function (st) { st.put({ seq: n, packed: u8 }, k); st.delete(k + '-delta'); st.delete(k + '-late'); }).then(function () { LS.del(k); LS.del('nfm-seq:' + k); return n; }, function () { if (LS.get(BIG[k]) === mark) { if (was === null) LS.del(BIG[k]); else LS.set(BIG[k], was); } return false; });   /* resolves to the save number; a patch kept for an older full save goes */
+    },
+    /** The page is going away with a big map's change not yet kept (packing takes too long to finish then): keeps the graph as it is, in one write made
+        at once. It is read at the next start only while it is newer than every other save. */
+    late: function (k, g) {
+      if (TWIN || !db) return;
+      try { var t = db.transaction('s', 'readwrite'); t.objectStore('s').put({ seq: next(), raw: g }, k + '-late'); if (t.commit) t.commit(); } catch (e) { /* a graph that cannot be copied: the last full save stands */ }
     },
     /** Keeps a patch (LfcPack delta bytes) against the full save numbered baseSeq, next to it, and tells the marker. Resolves true when kept, 'full' when the marker has no room, so only a full save can be found again. */
     setDelta: function (k, u8, baseSeq) {
@@ -235,19 +241,19 @@ var SAFE = (function () {
         m.delta = n; return LS.set(BIG[k], JSON.stringify(m)) ? true : 'full';   /* no room to note the patch (storage full): the next start would not look for it */
       }, function () { return false; });
     },
-    del: function (k) { if (TWIN) return; LS.del(k); LS.del('nfm-seq:' + k); if (BIG[k]) LS.del(BIG[k]); tx('readwrite', function (st) { st.delete(k); if (BIG[k]) st.delete(k + '-delta'); }).catch(function () { /* none */ }); },
+    del: function (k) { if (TWIN) return; LS.del(k); LS.del('nfm-seq:' + k); if (BIG[k]) LS.del(BIG[k]); tx('readwrite', function (st) { st.delete(k); if (BIG[k]) { st.delete(k + '-delta'); st.delete(k + '-late'); } }).catch(function () { /* none */ }); },
     /** Puts a safe copy back: into localStorage, or for the map, nowhere (IndexedDB already holds it) once IndexedDB works. */
     repair: function (k, r) { if (BIG[k] && idbOK) { LS.set(BIG[k], JSON.stringify(r.packed ? { seq: r.seq, size: r.packed.length, packed: 1 } : { seq: r.seq, size: r.text.length })); return; } LS.set(k, r.text); LS.set('nfm-seq:' + k, String(r.seq)); },
-    /** The safe copy of key k ({ seq, text }) when it is newer than localStorage's, else null. */
-    newer: function (k) {
+    /** The safe copy of key k ({ seq, text }) when it is newer than localStorage's, else null. strict: reject when it cannot be read. */
+    newer: function (k, strict) {
       var have = +(LS.get('nfm-seq:' + k) || 0);
       return tx('readonly', function (st) { return st.get(k); }).then(function (r) {
         if (r && r.seq) seq = Math.max(seq, r.seq);
         return r && r.seq > have && (typeof r.text === 'string' || (r.packed && LS.get(k) === null)) ? r : null;   /* packed: a big map whose marker found no room (storage full) */
-      }, function () { return null; });
+      }, function (e) { if (strict) throw e; return null; });
     },
     /** The IndexedDB copy of key k ({ seq, text }) or null. Rejects when IndexedDB cannot be read: that is not the same as nothing saved. */
-    read: function (k) { return tx('readonly', function (st) { return st.get(k); }).then(function (r) { if (r && r.seq) seq = Math.max(seq, r.seq); return r && (typeof r.text === 'string' || r.packed || r.delta) ? r : null; }); },
+    read: function (k) { return tx('readonly', function (st) { return st.get(k); }).then(function (r) { if (r && r.seq) seq = Math.max(seq, r.seq); return r && (typeof r.text === 'string' || r.packed || r.delta || r.raw) ? r : null; }); },
     /** True while the page is going away (flushSaves): the map is also written to localStorage then. */
     going: function (v) { going = !!v; if (going && flying) spill(flying); },   /* a map save still on its way to IndexedDB goes to localStorage too */
     has: function () { return idbOK; }
@@ -287,14 +293,15 @@ function textMayFit(g, max) {
 }
 var saveGraph = debounce(function () {
   if (S.savedHeld) return;   /* the saved map could not be read this visit (src/app/99-boot.js): nothing is written over it until the person chooses */
+  PACKSAVE.unkept = !!S.graph.nodes.length;   /* from before the text is made: a browser may drop this work half way as the page is left */
   if (!S.graph.nodes.length) { PACKSAVE.n++; PACKSAVE.base = null; PACKSAVE.again = false; SAFE.del('nfm-graph'); return; }
-  if (NFMLinkCols.pending(S.graph)) { saveBig(); return; }   /* links still columns: always a big map (50,000+ links); saved packed, as columns */
+  if (NFMLinkCols.pending(S.graph)) { PACKSAVE.unkept = true; saveBig(); return; }   /* links still columns: always a big map (50,000+ links); saved packed, as columns */
   var txt = textMayFit(S.graph, 1800000) ? JSON.stringify(S.graph) : graphText(S.graph, 1800000);   /* one whole stringify when it may fit (the quickest), item by item with an early stop when it surely won't */
-  if (txt !== null && txt.length < 1800000) { PACKSAVE.n++; PACKSAVE.base = null; PACKSAVE.again = false; if (!SAFE.set('nfm-graph', txt)) saveWarn('graph'); } else saveBig();
+  if (txt !== null && txt.length < 1800000) { PACKSAVE.n++; PACKSAVE.base = null; PACKSAVE.again = false; if (!SAFE.set('nfm-graph', txt)) saveWarn('graph'); PACKSAVE.unkept = false; } else { PACKSAVE.unkept = true; saveBig(); }
 }, 600);
 /* A map over 1.8 MB of text is kept as map-file bytes (LFC-pack, about 4% of the text), packed on the thread the Undo steps use, so the page is not held. The last saved copy stays until the new one
    is kept: a page that closes before the packing ends comes back one change behind instead of empty. Without a packing thread, IndexedDB or room, the old "too big" notice stands. */
-var PACKSAVE = { n: 0, id: 0, base: null, deltas: 0, flying: false, again: false };   /* base: the last full save made by this page { id, seq, nodes, edges, len } while the saving thread still holds its tables; flying: a save is being made (a change meanwhile only asks for one more after it) */
+var PACKSAVE = { unkept: false, n: 0, id: 0, base: null, deltas: 0, flying: false, again: false };   /* base: the last full save made by this page { id, seq, nodes, edges, len } while the saving thread still holds its tables; flying: a save is being made (a change meanwhile only asks for one more after it) */
 /** The rows (index, row, index, row ...) of list b that are not the same objects as list a's, or null past 2,000 rows (edit() replaces changed objects, never changes them in place). */
 function changedRows(a, b) {
   var r = [], i;
@@ -342,11 +349,12 @@ function saveBig() {
   PACKSAVE.flying = true;
   go().then(function () { return true; }, function (e) { if (e === 0) return false; PACKSAVE.base = null; PACKSAVE.again = false; saveWarn('big'); return false; }).then(function (ok) {
     PACKSAVE.flying = false;
+    if (ok && !PACKSAVE.again) PACKSAVE.unkept = false;
     if (PACKSAVE.again) { PACKSAVE.again = false; if (S.graph !== g || ok) saveBig(); }   /* a change came while this save ran: save it now (as a patch against this one) */
   });
 }
 /** Saves that are still waiting for their delay are done now when the page is going away or hidden (a reload 600 ms after an edit used to lose it). */
-function flushSaves() { SAFE.going(true); try { [saveGraph, saveView, savePrefs, typeof saveAdv === 'function' ? saveAdv : null].forEach(function (f) { if (f && f.flush) f.flush(); }); } finally { SAFE.going(false); } }
+function flushSaves() { SAFE.going(true); try { [saveGraph, saveView, savePrefs, typeof saveAdv === 'function' ? saveAdv : null].forEach(function (f) { if (f && f.flush) f.flush(); }); if (PACKSAVE.unkept && !S.savedHeld && !NFMLinkCols.pending(S.graph)) SAFE.late('nfm-graph', S.graph); } finally { SAFE.going(false); } }
 window.addEventListener('pagehide', flushSaves);
 document.addEventListener('visibilitychange', function () { if (document.hidden || document.visibilityState === 'hidden') flushSaves(); });
 

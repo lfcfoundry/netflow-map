@@ -20,7 +20,17 @@
   startTwinGuard();
   /* The saved map: in IndexedDB (a marker in localStorage says so, src/app/00-core.js SAFE), or as text in localStorage (an older build, a
      page that closed while saving, or no IndexedDB). The IndexedDB read is the one wait before the first screen (about 20 ms for a big map). */
-  var savedLS = LS.get('nfm-graph');
+  var savedLS = LS.get('nfm-graph'), heldWhy = '';
+  /* The database could not be read while localStorage had what there is here: hold saving when the database may hold a newer map than that. */
+  function laterInDatabase() {
+    if (TWIN) return null;
+    var m = null; try { m = JSON.parse(LS.get('nfm-graph-at') || 'null'); } catch (e) { m = null; }
+    var hold = function () { S.savedHeld = true; heldWhy = savedLS === null ? '' : 'older'; return null; };
+    if (m && m.seq > +(LS.get('nfm-seq:nfm-graph') || 0)) return hold();
+    if (savedLS !== null || !window.indexedDB || !indexedDB.databases) return null;
+    /* nothing here at all (no room for the marker, say): the database existing is the only sign of a saved map */
+    return indexedDB.databases().then(function (all) { return all.some(function (d) { return d.name === 'netflow-map-saves'; }) ? hold() : null; }, function () { return null; });
+  }
   if (savedLS === null && LS.get('nfm-graph-at')) {
     var reading = window.NFM_EARLY ? window.NFM_EARLY.then(function (x) { if (x && x.db) SAFE.adopt(x.db); return x && x.r && (typeof x.r.text === 'string' || x.r.packed) ? x.r : SAFE.read('nfm-graph'); }) : SAFE.read('nfm-graph');
     var couldNotRead = function () { S.savedHeld = true; rest(null, false); showHeld(); };
@@ -30,7 +40,9 @@
           var mk = null; try { mk = JSON.parse(LS.get('nfm-graph-at') || 'null'); } catch (e) { mk = null; }
           var whole = tablesToGraph;
           /* with a patch kept after the full save (src/app/00-core.js saveBig): base plus patch; any trouble with it and the full save alone comes back. Either way a full save is made soon, so the next start reads one plain file. */
-          return (mk && mk.delta ? SAFE.read('nfm-graph-delta') : Promise.resolve(null)).then(function (dr) {
+          return Promise.all([mk && mk.delta ? SAFE.read('nfm-graph-delta') : null, SAFE.read('nfm-graph-late')]).then(function (both) {
+            var dr = both[0], late = both[1];
+            if (late && late.raw && late.seq > r.seq && !(dr && dr.seq > late.seq)) return { g: late.raw, patched: true };   /* written as the page was left: the newest */
             if (!dr || !dr.delta || dr.baseSeq !== r.seq) return undoUnpack({ bytes: r.packed }).then(function (g) { return { g: g, patched: false }; });
             return lfcReady().then(function () { return LfcPack.unpackTables(dr.delta, { base: r.packed }); }).then(function (d) { return { g: whole(d), patched: true }; }, function () { return undoUnpack({ bytes: r.packed }).then(function (g) { return { g: g, patched: false }; }); });
           }).then(function (o) { rest(null, false, o.g); if (o.patched) setTimeout(function () { if (!S.hist.length) saveGraph(); }, 3000); }, couldNotRead);
@@ -41,18 +53,21 @@
   else rest(savedLS, true);
   function showHeld() {
     var dlg = $('dlg'); if (!S.savedHeld || dlg.open) return;
+    var older = heldWhy === 'older';
     mount($('dlg-body'), [h('h3', { id: 'dlg-h' }, 'Your saved map could not be opened'),
-      h('p', { style: { margin: 0 } }, 'This browser did not open its storage, so your saved map is not shown. Nothing is being saved, so it stays as it is. Starting a new map replaces it.'),
+      h('p', { style: { margin: 0 } }, older ? 'This browser did not open its storage. The map shown may not be your latest one. Nothing is being saved, so your saved map stays as it is. Keeping this map or starting a new one replaces your saved map.'
+        : (heldWhy === 'bad' ? 'The saved copy is damaged, so your saved map is not shown.' : 'This browser did not open its storage, so your saved map is not shown.') + ' Nothing is being saved, so it stays as it is. Starting a new map replaces it.'),
       h('div', { class: 'row', style: { justifyContent: 'flex-end' } }, [
-        h('button', { onclick: function () { S.savedHeld = false; dlg.close(); saveGraphIfAny(); } }, 'Start a new map'),
+        older && h('button', { id: 'held-keep', onclick: function () { S.savedHeld = false; dlg.close(); saveGraphIfAny(); } }, 'Keep the map shown'),
+        h('button', { id: 'held-new', onclick: function () { S.savedHeld = false; if (older) setGraph(NFMImport.sanitizeGraph({ name: 'Untitled', nodes: [], edges: [] })); dlg.close(); saveGraphIfAny(); } }, 'Start a new map'),
         h('button', { class: 'primary', onclick: function () { location.reload(); } }, 'Try again')])]);
     dlg.addEventListener('close', showHeld, { once: true });   /* Escape or the back button must not leave a map that silently saves nothing */
     dlg.showModal();
   }
   function saveGraphIfAny() { if (S.graph.nodes.length) saveGraph(); }   /* an empty page does not delete the old copy before there is a new map */
   function rest(saved, fromLS, gobj) {
-  if (gobj) { try { S.graph = NFMLinkCols.pending(gobj) ? gobj : NFMImport.sanitizeGraph(gobj); S.gver++; } catch (e) { /* not a map: start empty */ } }
-  else if (saved) { try { S.graph = NFMImport.sanitizeGraph(JSON.parse(saved)); S.gver++; } catch (e) { if (fromLS) LS.del('nfm-graph'); } }
+  if (gobj) { try { S.graph = NFMLinkCols.pending(gobj) ? gobj : NFMImport.sanitizeGraph(gobj); S.gver++; } catch (e) { S.savedHeld = true; heldWhy = 'bad'; } }
+  else if (saved) { try { S.graph = NFMImport.sanitizeGraph(JSON.parse(saved)); S.gver++; } catch (e) { S.savedHeld = true; heldWhy = 'bad'; } }
   applyTheme(); placeChrome(); keyboardLift();
   if (window.matchMedia) ['(hover: none) and (pointer: coarse)', '(max-width:820px)'].forEach(function (q) { matchMedia(q).addEventListener('change', function () { placeChrome(); if (S.mapBuilt) renderMapUI(); }); });
   indexGraph(); loadView(); loadAdv();
@@ -60,21 +75,22 @@
   $('b-undo').disabled = true;
   var bootVer = S.gver;
   var newerOne = false;
-  (fromLS ? SAFE.newer('nfm-graph') : Promise.resolve(null)).then(function (r) {
+  (fromLS ? SAFE.newer('nfm-graph', true).catch(laterInDatabase) : Promise.resolve(null)).then(function (r) {
     if (!r || !r.packed) return r;
     return undoUnpack({ bytes: r.packed }).then(function (g) { r.g = g; return r; }, function () { return null; });   /* a big map kept as map-file bytes */
   }).then(function (r) {   /* the browser lost the newest saves (a crash soon after them): bring back the safe copies */
     var g = S.graph;
+    if (S.savedHeld && !r) showHeld();
     if (r) { try { g = r.g ? (NFMLinkCols.pending(r.g) ? r.g : NFMImport.sanitizeGraph(r.g)) : NFMImport.sanitizeGraph(JSON.parse(r.text)); } catch (e) { r = null; g = S.graph; } }
     var vk = 'nfm-v:' + (g.name || 'Untitled');
     return SAFE.newer(vk).then(function (rv) {
       if ((!r && !rv) || S.gver !== bootVer || S.hist.length) return;   /* nothing newer, or a change was already made: that one stands */
-      if (r) { SAFE.repair('nfm-graph', r); S.graph = g; S.gver++; newerOne = true; }
+      if (r) { S.savedHeld = false; SAFE.repair('nfm-graph', r); S.graph = g; S.gver++; newerOne = true; }
       if (rv) SAFE.repair(vk, rv);
       graphChanged(true); toast('Brought back your latest changes: the browser had closed before keeping them.', 6000);
     });
   }).then(function () {   /* a map kept as text in localStorage moves to IndexedDB (or goes, when IndexedDB holds a newer one) */
-    if (!fromLS || saved === null) return;
+    if (!fromLS || saved === null || S.savedHeld) return;
     return SAFE.ready().then(function () {
       if (LS.get('nfm-graph') !== saved) return;
       if (newerOne) { LS.del('nfm-graph'); LS.del('nfm-seq:nfm-graph'); } else SAFE.set('nfm-graph', saved);

@@ -774,6 +774,9 @@ async function open() {
   const gifInfo = await ev(async () => { const im = document.querySelector('#gif-out img'), b = new Uint8Array(await window.__blobs[im.src].arrayBuffer()); return { head: String.fromCharCode(...b.slice(0, 6)), w: im.naturalWidth, bytes: b.length, text: document.getElementById('gif-out').innerText }; });
   say(gifInfo.head === 'GIF89a' && gifInfo.w === 960 && gifInfo.bytes > 5000, 'the GIF is made: ' + gifInfo.text.split('\n')[0]);
   say(await ev(() => !!Array.from(document.querySelectorAll('#gif-out button')).find((b) => /HTML report/.test(b.textContent))), 'the HTML report is offered');
+  { const at = () => ev(() => ({ b: document.getElementById('gif-pause').textContent, src: document.querySelector('#gif-out img').src.slice(0, 5) })), flip = async (to) => { await click('#gif-pause'); await until((t) => document.getElementById('gif-pause').textContent === t, to, 10000); return at(); };
+    const moving = await at(), held = await flip('Play'), again = await flip('Pause');
+    say(moving.b === 'Pause' && moving.src === 'blob:' && held.src === 'data:' && again.src === 'blob:' && again.b === 'Pause', 'the GIF preview pauses on a still picture and plays again: ' + JSON.stringify([moving, held, again])); }
   /* a target file size: never over it, "1,500 KB" is 1.5 MB, and something that is not a size makes nothing */
   const aim = (v) => ev((v) => { const i = document.getElementById('gif-target'); i.closest('details').open = true; i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); return document.getElementById('gif-hint').textContent; }, v);
   const hints = [await aim('1,500 KB'), await aim('6 mb'), await aim('1.5M'), await aim('6'), await aim('')];
