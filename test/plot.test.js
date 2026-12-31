@@ -71,5 +71,15 @@ ok(Math.abs(P.normInv(0.975) - 1.95996) < 1e-3, 'normal quantile');
   const tiny = s.marks.find((m) => m.rows[0] === 1);
   ok(tiny && tiny.wedge[5] > tiny.wedge[4], 'tiny positive donut share has a positive angle');
 }
+/* beeswarm: every row is drawn inside the picture and no dot covers another; too many rows become counted columns */
+for (const [n, f] of [[1000, (i) => 1 + (i * 7) % 5], [300, (i) => Math.sin(i * 12.9898) * 50], [50000, (i) => 1 + (i * 7) % 5]]) {
+  const s = P.make(Array.from({ length: n }, (_, i) => ({ v: f(i) })), { type: 'beeswarm', x: 'v' }, { width: 900, height: 560 }, global.NetflowScene), d = s.dots.slice().sort((a, b) => a.cx - b.cx); let out = 0, hit = 0;
+  for (let i = 0; i < d.length; i++) { if (d[i].cx - d[i].r < 0 || d[i].cx + d[i].r > 900 || d[i].cy - d[i].r < 0 || d[i].cy + d[i].r > 560) out++; for (let j = i + 1; j < d.length && d[j].cx - d[i].cx < 2 * d[i].r - 1e-3; j++) if (Math.hypot(d[j].cx - d[i].cx, d[j].cy - d[i].cy) < 2 * d[i].r - 1e-3) { hit++; break; } }
+  ok(out === 0 && hit === 0, 'beeswarm ' + n + ': ' + out + ' outside, ' + hit + ' covered'); ok(d.length === n || (!!s.note && s.marks.reduce((a, m) => a + (Array.isArray(m.rows) ? m.rows.length : 0), 0) === n), 'beeswarm ' + n + ' shows or counts every row');
+}
+{ /* very low charts, with and without numbers: no error, nothing hidden */
+  let bad = ''; for (const h of [20, 40, 70, 90, 120]) for (const rows of [[{ v: '' }], [], [{ v: 3 }], Array.from({ length: 200 }, (_, i) => ({ v: i % 5 }))]) { try { const s = P.make(rows, { type: 'beeswarm', x: 'v' }, { width: 300, height: h }, global.NetflowScene); if (/NaN|Infinity/.test(JSON.stringify([s.dots, s.rects]))) bad += ' NaN at ' + h; } catch (e) { bad += ' ' + h + ' px, ' + rows.length + ' rows: ' + e.message; } }
+  ok(!bad, 'beeswarm in a very low chart:' + bad);
+}
 console.log(fails ? fails + ' of ' + checks + ' checks failed' : checks + ' checks passed');
 process.exit(fails ? 1 : 0);
