@@ -456,6 +456,19 @@ async function open() {
     });
     say(/LFC1/.test(r.magic) && JSON.stringify(r.before) === JSON.stringify(r.after), 'a map file (' + r.bytes + ' bytes, LFC1) opens as the same map: ' + r.before.n + ' items, ' + r.before.m + ' links, states "' + r.before.st + '", color by ' + r.before.color + (JSON.stringify(r.before) === JSON.stringify(r.after) ? '' : ' | ' + JSON.stringify(r.after)));
   } catch (e) { say(false, 'the map file round trip stopped with an error: ' + String(e && e.message || e).split('\n')[0]); }
+  /* a map file over 300 MB is refused unread; a damaged saved picture is dropped and drawn again */
+  try {
+    const r = await ev(async () => {
+      const S = NFM.state, back = S.graph, tab = S.tab, v0 = Object.assign({}, S.V), sl = (ms) => new Promise((ok) => setTimeout(ok, ms)), notes = () => document.getElementById('notes').textContent, o = { read: false };
+      const f = new File(['x'], 'big.json.lfc'); Object.defineProperty(f, 'size', { value: 4e8 }); f.arrayBuffer = () => { o.read = true; return Promise.resolve(new ArrayBuffer(1)); };
+      const e = new Event('drop', { bubbles: true, cancelable: true }); Object.defineProperty(e, 'dataTransfer', { value: { files: [f], items: [], types: ['Files'], getData: () => '' } }); document.body.dispatchEvent(e);
+      for (let i = 0; i < 100 && !/larger than 300 MB/.test(notes()); i++) await sl(50); o.refused = /larger than 300 MB/.test(notes());
+      const open = async (k, mut) => { const L = { key: 'damage' + k, x: [0, 100, 200], y: [0, 50, 0], width: 300, height: 100 }; mut(L); await NFM.openMapBytes(await LfcPack.packTables({ format: 'netflow-map', version: 1, name: 'Damage ' + k, nodes: [{ id: 'a' }, { id: 'b' }, { id: 'c' }], links: [{ from: 'a', to: 'b' }, { from: 'b', to: 'c' }], layout: L })); for (let i = 0; i < 100 && !/Opened from a map file/.test(notes()); i++) await sl(50); return /damaged/.test(notes()) ? 'dropped' : /with its saved picture/.test(notes()) ? 'used' : notes().slice(0, 80); };
+      o.pictures = [await open(0, () => {}), await open(1, (L) => { L.x = [0, 'abc', 200]; }), await open(2, (L) => { L.y[2] = 1e300; }), await open(3, (L) => { L.x.push(1); L.y.push(1); }), await open(4, (L) => { L.width = 'wide'; })].join(); o.items = S.graph.nodes.length;
+      NFM.showTab(tab); NFM.setGraph(back, true); NFM.setV(v0); for (let i = 0; i < 150 && (!S.scene || S.L.view !== v0.view || S.graph !== back || NFM.pending()); i++) await sl(100); return o;
+    });
+    say(!r.read && r.refused && r.items === 3 && r.pictures === 'used,dropped,dropped,dropped,dropped', 'a map file over 300 MB is refused unread, and a damaged saved picture is drawn again: ' + JSON.stringify(r));
+  } catch (e) { say(false, 'the damaged map file check stopped with an error: ' + String(e && e.message || e).split('\n')[0]); }
   /* a map file keeps the picture's places as whole numbers (x and y lists, off by at most half a unit) and opens with them; files from before, with the exact places as xy text, still open with those */
   try {
     const r = await ev(async () => {
