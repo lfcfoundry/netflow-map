@@ -8,6 +8,7 @@ Tested one browser at a time in Firefox 158.0, ungoogled-chromium 156.0.8078.79 
 
 ## December 31
 
+- If the browser cannot open its storage, Netflow Map now says so and leaves your saved map untouched (2026.12.31.0218).
 - One selection or drop of files now reads at most 300 MB in total (2026.12.31.0213). Files past that are not read, and a note says so. What comes out of a zip counts too.
 - A saved map file over 300 MB is refused with a plain message instead of being read, and a damaged saved picture is drawn again (2026.12.31.0101). Your data in such a file still opens.
 

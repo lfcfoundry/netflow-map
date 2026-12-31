@@ -246,8 +246,8 @@ var SAFE = (function () {
         return r && r.seq > have && (typeof r.text === 'string' || (r.packed && LS.get(k) === null)) ? r : null;   /* packed: a big map whose marker found no room (storage full) */
       }, function () { return null; });
     },
-    /** The IndexedDB copy of key k ({ seq, text }) or null. */
-    read: function (k) { return tx('readonly', function (st) { return st.get(k); }).then(function (r) { if (r && r.seq) seq = Math.max(seq, r.seq); return r && (typeof r.text === 'string' || r.packed || r.delta) ? r : null; }, function () { return null; }); },
+    /** The IndexedDB copy of key k ({ seq, text }) or null. Rejects when IndexedDB cannot be read: that is not the same as nothing saved. */
+    read: function (k) { return tx('readonly', function (st) { return st.get(k); }).then(function (r) { if (r && r.seq) seq = Math.max(seq, r.seq); return r && (typeof r.text === 'string' || r.packed || r.delta) ? r : null; }); },
     /** True while the page is going away (flushSaves): the map is also written to localStorage then. */
     going: function (v) { going = !!v; if (going && flying) spill(flying); },   /* a map save still on its way to IndexedDB goes to localStorage too */
     has: function () { return idbOK; }
@@ -286,6 +286,7 @@ function textMayFit(g, max) {
   return (k ? a / k * n.length : 0) + (j ? b / j * e.length : 0) < max * 1.5;
 }
 var saveGraph = debounce(function () {
+  if (S.savedHeld) return;   /* the saved map could not be read this visit (src/app/99-boot.js): nothing is written over it until the person chooses */
   if (!S.graph.nodes.length) { PACKSAVE.n++; PACKSAVE.base = null; PACKSAVE.again = false; SAFE.del('nfm-graph'); return; }
   if (NFMLinkCols.pending(S.graph)) { saveBig(); return; }   /* links still columns: always a big map (50,000+ links); saved packed, as columns */
   var txt = textMayFit(S.graph, 1800000) ? JSON.stringify(S.graph) : graphText(S.graph, 1800000);   /* one whole stringify when it may fit (the quickest), item by item with an early stop when it surely won't */
