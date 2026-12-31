@@ -4,6 +4,15 @@ Copyright (c) 2026 LFC Foundry. MIT License.
 
 What changed in each build, newest first, for developers, in three depths: Quick (what changed and whether saved files, saved layouts or settings are affected), Details (where it lives, numbers with the browser named) and Deep (design reasons, tests, what was tried). People who use the app read CHANGELOG.md. Builds are stamped `year.month.day.HHMM` (US Eastern). Builds before 2026.10.26 are backfilled from the build log; their Details give the browsers each build was tested in, and docs/BENCHMARKS.md holds the measurements.
 
+## 2026.12.31.1038 · A message for two more unreadable cases; GIF written once
+
+### Quick
+A saved map damaged in both places, or a big one whose later reads never answer, now shows the held-save message. GIF export no longer copies the whole file at the end. Files are unchanged.
+
+### Details
+- `src/app/99-boot.js`: `showHeld()` for a text-in-localStorage start runs after the database copy is parsed. The reads of `nfm-graph-delta` and `nfm-graph-late` have the same 10 s limit as the first read.
+- `src/gif.js` `finish()`: the output buffer is the exact file size (the gif-writer 1.7.2 change), with `slice` only as a fallback.
+
 ## 2026.12.31.0409 · Repair of 0350: big maps reopen in Chromium
 
 ### Quick

@@ -222,8 +222,9 @@ var NFMGif = (function () {
         frames.push({ x: x0, y: y0, w: fw, h: fh, delay: delayMs, trans: frames.length > 0, code: lzw(data, 8) });
       },
       finish: function () {
-        var size = 800 + frames.length * 32, f, i;
-        for (f = 0; f < frames.length; f++) size += frames[f].code.length + Math.ceil(frames[f].code.length / 255) + 40;
+        // the exact file size, so the bytes are returned as written, with no second copy of the whole file
+        var size = 782 + (opts.loop !== false ? 19 : 0), f, i;
+        for (f = 0; f < frames.length; f++) size += frames[f].code.length + Math.ceil(frames[f].code.length / 255) + 20;
         var out = new Uint8Array(size), o = 0;
         var le = function (v) { out[o++] = v & 255; out[o++] = (v >> 8) & 255; };
         for (i = 0; i < 6; i++) out[o++] = 'GIF89a'.charCodeAt(i);
@@ -238,7 +239,7 @@ var NFMGif = (function () {
           out[o++] = 0;
         });
         out[o++] = 0x3B;
-        return out.slice(0, o);
+        return o === out.length ? out : out.slice(0, o);
       },
       count: function () { return frames.length; }
     };
