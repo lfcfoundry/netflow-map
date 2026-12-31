@@ -4,6 +4,15 @@ Copyright (c) 2026 LFC Foundry. MIT License.
 
 What changed in each build, newest first, for developers, in three depths: Quick (what changed and whether saved files, saved layouts or settings are affected), Details (where it lives, numbers with the browser named) and Deep (design reasons, tests, what was tried). People who use the app read CHANGELOG.md. Builds are stamped `year.month.day.HHMM` (US Eastern). Builds before 2026.10.26 are backfilled from the build log; their Details give the browsers each build was tested in, and docs/BENCHMARKS.md holds the measurements.
 
+## 2026.12.31.1446 · Beeswarm never hides a row
+
+### Quick
+The beeswarm chart fits every row or counts them in columns. Saved files and settings are unaffected; charts that fitted before look the same.
+
+### Details
+- `vendor/netflow-plot.js` stays 2.21.0 with only the beeswarm of JS-modules netflow-plot 2.24.0: dots shrink or sit side by side on their value; over 20,000 rows, or when nothing fits, counted columns and `S.note`.
+- New checks in `test/plot.test.js`: 1,000 ratings of 1 to 5 (0 dots outside, 0 touching) and 50,000 rows.
+
 ## 2026.12.31.1038 · A message for two more unreadable cases; GIF written once
 
 ### Quick
