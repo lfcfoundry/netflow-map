@@ -4,6 +4,16 @@ Copyright (c) 2026 LFC Foundry. MIT License.
 
 What changed in each build, newest first, for developers, in three depths: Quick (what changed and whether saved files, saved layouts or settings are affected), Details (where it lives, numbers with the browser named) and Deep (design reasons, tests, what was tried). People who use the app read CHANGELOG.md. Builds are stamped `year.month.day.HHMM` (US Eastern). Builds before 2026.10.26 are backfilled from the build log; their Details give the browsers each build was tested in, and docs/BENCHMARKS.md holds the measurements.
 
+## 2026.12.31.0409 · Repair of 0350: big maps reopen in Chromium
+
+### Quick
+0350 could stay on an empty page in Chromium when a very big map was reopened after closing the browser. The saved map was whole. Saved files and settings are unaffected.
+
+### Details
+- `src/app/00-core.js` `tx()`: only a readwrite transaction calls `commit()` now. On a readonly one, Chromium 156 never answered the read of the big `nfm-graph-late` record. WebKitGTK needs it on writes only.
+- That second read at the start (`src/app/99-boot.js`) is outside the 10 s limit, so no message appeared. Still so.
+- New `test/reopen.js`: a 30,000 item map, an edit, leave or close 60 ms later, start again. It fails on 0350 in Chromium. Part of every release.
+
 ## 2026.12.31.0350 · WebKitGTK: a save cut off by leaving no longer blocks storage
 
 ### Quick
