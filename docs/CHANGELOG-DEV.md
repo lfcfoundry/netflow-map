@@ -4,6 +4,16 @@ Copyright (c) 2026 LFC Foundry. MIT License.
 
 What changed in each build, newest first, for developers, in three depths: Quick (what changed and whether saved files, saved layouts or settings are affected), Details (where it lives, numbers with the browser named) and Deep (design reasons, tests, what was tried). People who use the app read CHANGELOG.md. Builds are stamped `year.month.day.HHMM` (US Eastern). Builds before 2026.10.26 are backfilled from the build log; their Details give the browsers each build was tested in, and docs/BENCHMARKS.md holds the measurements.
 
+## 2026.12.31.0101 · Saved map files: size limit and damaged pictures
+
+### Quick
+A `.lfc` map over 300 MB is refused unread. A damaged saved picture is dropped and worked out again. Good files open as before.
+
+### Details
+- `src/app/75-mapfile.js`: `openMapFile` checks the file size against `MAX_ZIP` first. `goodLayoutXY` drops places that are not numbers, lie beyond 1e9, are more than the items, or come with a bad width or height. The note under the Data tab says so.
+- The limit is on the file's own size, not on what it unpacks to.
+- The browser test opens one good and four damaged pictures and a stand-in for a 400 MB file.
+
 ## 2026.12.25.1722 · Readable small files, names clear of the dots
 
 ### Quick

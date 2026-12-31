@@ -193,6 +193,15 @@ function layoutXY(L) {
   for (var i = 0; i < L.x.length; i++) { xy[i * 2] = +L.x[i]; xy[i * 2 + 1] = +L.y[i]; }
   return xy;
 }
+/** The saved picture of an opened file, checked: null when it is damaged (odd count, more places than items, or a number that is not
+ * finite or far outside any real picture). A damaged one is dropped and the picture is worked out again. */
+function goodLayoutXY(L, nItems) {
+  var far = 1e9, ok = function (v) { return typeof v === 'number' && v >= -far && v <= far; }, xy;
+  try { xy = layoutXY(L); } catch (e) { return null; }   /* bytes that are not whole numbers */
+  if (!xy || !xy.length || xy.length % 2 || xy.length > 2 * nItems || !ok(L.width) || !ok(L.height) || L.width < 0 || L.height < 0) return null;
+  for (var i = 0; i < xy.length; i++) if (!ok(xy[i])) return null;
+  return xy;
+}
 /** The map as file bytes: resolves to a Uint8Array. */
 /** From this many links a map file keeps the links as number columns (version 2, src/link-cols.js): opening it builds no link objects. Older builds say it is not a map file. */
 var LINKCOLS_MIN = 50000;
@@ -231,9 +240,9 @@ function openMapBytes(u8) {
     if (!doc || doc.format !== 'netflow-map' || !Array.isArray(doc.nodes) || !(Array.isArray(doc.links) || (doc.lc && typeof doc.lc === 'object'))) throw new Error('this is not a Netflow Map file');
     var g = docToGraph(doc);
     if (doc.view && typeof doc.view === 'object') SAFE.set('nfm-v:' + g.name, JSON.stringify(doc.view)); else SAFE.del('nfm-v:' + g.name);
-    var L = doc.layout, LX = L && L.key ? layoutXY(L) : null, put = LX && client.store ? client.store.put(L.key, { key: L.key, xy: LX, width: L.width, height: L.height, rough: false, startId: L.startId, imp: impFromText(L.imp) }).catch(function () { /* the layout is worked out again */ }) : Promise.resolve();
+    var L = doc.layout, LX = L && L.key ? goodLayoutXY(L, g.nodes.length) : null, put = LX && client.store ? client.store.put(L.key, { key: L.key, xy: LX, width: L.width, height: L.height, rough: false, startId: L.startId, imp: impFromText(L.imp) }).catch(function () { /* the layout is worked out again */ }) : Promise.resolve();
     return put.then(function () {
-      S.imp = { files: null, opts: {}, base: null, mode: 'replace', res: { graph: g, report: { notes: ['Opened from a map file' + (L ? ' (with its saved picture)' : '') + ' in ' + ((performance.now() - t0) / 1000).toFixed(2) + ' s (unpacking the file ' + Math.round(tU) + ' ms).'] } }, name: g.name };
+      S.imp = { files: null, opts: {}, base: null, mode: 'replace', res: { graph: g, report: { notes: ['Opened from a map file' + (LX ? ' (with its saved picture)' : L && L.key ? ' (its saved picture was damaged, so it is drawn again)' : '') + ' in ' + ((performance.now() - t0) / 1000).toFixed(2) + ' s (unpacking the file ' + Math.round(tU) + ' ms).'] } }, name: g.name };
       setGraph(g, true, false);
     });
   });
@@ -251,6 +260,7 @@ function docToGraph(doc) {
   return NFMImport.sanitizeGraph(head);
 }
 function openMapFile(file) {
+  if (file.size > MAX_ZIP) { renderError('The map file ' + file.name + ' is larger than ' + Math.round(MAX_ZIP / 1e6) + ' MB and was not opened.'); return Promise.resolve(); }
   busy('Opening ' + file.name + '…');
   return asBytes(file).then(openMapBytes).catch(function (err) { renderError('The map file ' + file.name + ' could not be opened: ' + (err && err.message || err) + '.'); });
 }
