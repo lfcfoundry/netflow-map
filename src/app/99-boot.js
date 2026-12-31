@@ -21,8 +21,10 @@
   /* The saved map: in IndexedDB (a marker in localStorage says so, src/app/00-core.js SAFE), or as text in localStorage (an older build, a
      page that closed while saving, or no IndexedDB). The IndexedDB read is the one wait before the first screen (about 20 ms for a big map). */
   var savedLS = LS.get('nfm-graph');
-  if (savedLS === null && LS.get('nfm-graph-at') && typeof indexedDB !== 'undefined') {
-    (window.NFM_EARLY ? window.NFM_EARLY.then(function (x) { if (x && x.db) SAFE.adopt(x.db); return x && x.r && (typeof x.r.text === 'string' || x.r.packed) ? x.r : x && x.db ? null : SAFE.read('nfm-graph'); }) : SAFE.read('nfm-graph'))
+  if (savedLS === null && LS.get('nfm-graph-at')) {
+    var reading = window.NFM_EARLY ? window.NFM_EARLY.then(function (x) { if (x && x.db) SAFE.adopt(x.db); return x && x.r && (typeof x.r.text === 'string' || x.r.packed) ? x.r : SAFE.read('nfm-graph'); }) : SAFE.read('nfm-graph');
+    var couldNotRead = function () { S.savedHeld = true; rest(null, false); showHeld(); };
+    new Promise(function (res, rej) { var slow = setTimeout(rej, 10000); reading.then(function (r) { clearTimeout(slow); res(r); }, function (e) { clearTimeout(slow); rej(e); }); })   /* a database that never answers counts as one that cannot be read */
       .then(function (r) {
         if (r && r.packed) {   /* a big map kept as map-file bytes (src/app/00-core.js saveBig) */
           var mk = null; try { mk = JSON.parse(LS.get('nfm-graph-at') || 'null'); } catch (e) { mk = null; }
@@ -31,12 +33,23 @@
           return (mk && mk.delta ? SAFE.read('nfm-graph-delta') : Promise.resolve(null)).then(function (dr) {
             if (!dr || !dr.delta || dr.baseSeq !== r.seq) return undoUnpack({ bytes: r.packed }).then(function (g) { return { g: g, patched: false }; });
             return lfcReady().then(function () { return LfcPack.unpackTables(dr.delta, { base: r.packed }); }).then(function (d) { return { g: whole(d), patched: true }; }, function () { return undoUnpack({ bytes: r.packed }).then(function (g) { return { g: g, patched: false }; }); });
-          }).then(function (o) { rest(null, false, o.g); if (o.patched) setTimeout(function () { if (!S.hist.length) saveGraph(); }, 3000); }, function () { rest(null, false); });
+          }).then(function (o) { rest(null, false, o.g); if (o.patched) setTimeout(function () { if (!S.hist.length) saveGraph(); }, 3000); }, couldNotRead);
         }
         rest(r ? r.text : null, false);
-      }, function () { rest(null, false); });
+      }, couldNotRead);
   }
   else rest(savedLS, true);
+  function showHeld() {
+    var dlg = $('dlg'); if (!S.savedHeld || dlg.open) return;
+    mount($('dlg-body'), [h('h3', { id: 'dlg-h' }, 'Your saved map could not be opened'),
+      h('p', { style: { margin: 0 } }, 'This browser did not open its storage, so your saved map is not shown. Nothing is being saved, so it stays as it is. Starting a new map replaces it.'),
+      h('div', { class: 'row', style: { justifyContent: 'flex-end' } }, [
+        h('button', { onclick: function () { S.savedHeld = false; dlg.close(); saveGraphIfAny(); } }, 'Start a new map'),
+        h('button', { class: 'primary', onclick: function () { location.reload(); } }, 'Try again')])]);
+    dlg.addEventListener('close', showHeld, { once: true });   /* Escape or the back button must not leave a map that silently saves nothing */
+    dlg.showModal();
+  }
+  function saveGraphIfAny() { if (S.graph.nodes.length) saveGraph(); }   /* an empty page does not delete the old copy before there is a new map */
   function rest(saved, fromLS, gobj) {
   if (gobj) { try { S.graph = NFMLinkCols.pending(gobj) ? gobj : NFMImport.sanitizeGraph(gobj); S.gver++; } catch (e) { /* not a map: start empty */ } }
   else if (saved) { try { S.graph = NFMImport.sanitizeGraph(JSON.parse(saved)); S.gver++; } catch (e) { if (fromLS) LS.del('nfm-graph'); } }

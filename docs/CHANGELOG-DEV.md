@@ -4,6 +4,12 @@ Copyright (c) 2026 LFC Foundry. MIT License.
 
 What changed in each build, newest first, for developers, in three depths: Quick (what changed and whether saved files, saved layouts or settings are affected), Details (where it lives, numbers with the browser named) and Deep (design reasons, tests, what was tried). People who use the app read CHANGELOG.md. Builds are stamped `year.month.day.HHMM` (US Eastern). Builds before 2026.10.26 are backfilled from the build log; their Details give the browsers each build was tested in, and docs/BENCHMARKS.md holds the measurements.
 
+## 2026.12.31.0218 · A saved map that cannot be read is never written over
+
+If IndexedDB does not open, does not answer in 10 s, or the packed map cannot be unpacked, a dialog offers Try again or Start a new map, and saveGraph writes nothing until the person chooses.
+
+Known limits, all older than this change: saved text that reads but is not a valid map still starts empty and is replaced; an older copy in localStorage can win when IndexedDB fails on that visit; no dialog shows if the marker found no room and IndexedDB then fails.
+
 ## 2026.12.31.0213 · One selection or drop reads at most 300 MB
 
 ### Quick
