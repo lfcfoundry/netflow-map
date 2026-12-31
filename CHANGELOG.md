@@ -8,6 +8,8 @@ Tested one browser at a time in Firefox 158.0, ungoogled-chromium 156.0.8078.79 
 
 ## December 31
 
+- The finished GIF preview has a Pause button. It holds the first picture, and Play starts the animation over (2026.12.31.0323). The file type now says that most apps play a GIF, and some email programs show only its first picture.
+- An edit to a very big map made just before you leave the page is kept, and three rare cases where a saved map could be replaced now show a notice instead (2026.12.31.0323). In Firefox on a very busy computer, that last edit can still be missed.
 - If the browser cannot open its storage, Netflow Map now says so and leaves your saved map untouched (2026.12.31.0218).
 - One selection or drop of files now reads at most 300 MB in total (2026.12.31.0213). Files past that are not read, and a note says so. What comes out of a zip counts too.
 - A saved map file over 300 MB is refused with a plain message instead of being read, and a damaged saved picture is drawn again (2026.12.31.0101). Your data in such a file still opens.

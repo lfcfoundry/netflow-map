@@ -332,14 +332,14 @@ function gifCard() {
     estEl.textContent = n + ' pictures, ' + (n / o.fps).toFixed(1) + ' seconds. On a busy map, up to about ' + mb(n * px * g) + ' as a GIF or ' + mb(n * px * v) + ' as video; a simple map takes much less.';
   };
   updateEstimate();
-  card.appendChild(h('p', { class: 'muted small', style: { margin: 0 } }, mode === 'states' ? 'Plays through all ' + nStates() + ' states with a smooth change between them. Works in PowerPoint, Keynote, Google Slides, email and web pages.' : 'Turns the 3D picture around. Works in PowerPoint, Keynote, Google Slides, email and web pages.'));
+  card.appendChild(h('p', { class: 'muted small', style: { margin: 0 } }, mode === 'states' ? 'Plays through all ' + nStates() + ' states with a smooth change between them. Works in PowerPoint, Keynote, Google Slides and web pages. Some email programs show only the first picture.' : 'Turns the 3D picture around. Works in PowerPoint, Keynote, Google Slides and web pages. Some email programs show only the first picture.'));
   var easeOpts = Object.keys(fx.EASES).map(function (k) { return [k, fx.EASES[k][0]]; });
   card.appendChild(h('div', { class: 'maprow' }, [
     field('Width (pixels)', select([[640, '640 (small file)'], [960, '960 (slides)'], [1280, '1280 (sharp)']], o.size, chg('size', Number))),
     field('Shape', select([['169', 'Slide (16:9)'], ['43', 'Slide (4:3)'], ['sq', 'Square'], ['fit', 'Fit the map']], o.shape, chg('shape'))),
     field('What to show', select([['whole', 'The whole map'], ['screen', 'What I see now (zoomed)']], o.what, chg('what'))),
     field('Background', select([['light', 'Light (best for slides)'], ['dark', 'Dark'], ['app', 'Same as the map on screen (with my colors)']], o.theme, chg('theme'))),
-    field('File type', select([['gif', 'GIF (plays everywhere, larger)'], ['video', 'Video (MP4, or WebM where MP4 is not available; much smaller)']], o.format, chg('format')), 'If this browser cannot make video, a GIF is made instead and the result says so.'),
+    field('File type', select([['gif', 'GIF (most apps play it; larger)'], ['video', 'Video (MP4, or WebM where MP4 is not available; much smaller)']], o.format, chg('format')), 'If this browser cannot make video, a GIF is made instead and the result says so.'),
     field('File size', select(Object.keys(fx.SIZES).map(function (k) { return [k, fx.SIZES[k][0]]; }), o.small, chg('small')), 'Fewer colors and ignoring tiny color changes make the file smaller. Big, busy maps gain the most.'),
     field('Smoothness', select([[6, 'Light (6 FPS)'], [10, 'Normal (10 FPS)'], [15, 'Smooth (15 FPS)'], [25, 'Very smooth (25 FPS)']], o.fps, chg('fps', Number)), o.fps >= 25 ? 'Each picture is shown for exactly 0.04 seconds. Files get bigger.' : ''), estEl]));
   if (mode === 'states') {
@@ -398,8 +398,23 @@ function gifResultKids() {
   var vid = r.video, mime = vid === 'mp4' ? 'video/mp4' : vid === 'webm' ? 'video/webm' : 'image/gif', ext = vid ? '.' + vid : '.gif';
   var kb = Math.round(r.bytes.length / 1024), size = r.target ? gifSays(r.bytes.length) : kb > 1500 ? (kb / 1024).toFixed(1) + ' MB' : kb + ' KB';
   return [h('p', { class: 'muted small', style: { margin: '6px 0 2px' } }, plural(r.frames, 'picture') + ', ' + r.w + ' × ' + r.h + ', ' + size + ', made in ' + (r.ms / 1000).toFixed(1) + ' seconds.' + (r.note ? ' ' + r.note : '') + (r.card ? ' The looks were done by the graphics card.' : '') + (vid ? ' ' + vid.toUpperCase() + ' video.' : r.asked === 'video' ? ' This browser cannot make video, so this is a GIF.' : '') + (kb > 8000 && !r.target ? ' That is large for a slide. Try a smaller width or a lower FPS.' : '')),
-    vid ? h('video', { src: r.url, poster: r.poster, controls: true, loop: true, muted: true, playsinline: true, preload: 'metadata', 'aria-label': 'Preview of the animation', style: { maxWidth: '100%', borderRadius: '8px', border: '1px solid var(--line)' } }) : h('img', { src: r.url, alt: 'Preview of the animation', style: { maxWidth: '100%', borderRadius: '8px', border: '1px solid var(--line)' } }),
+    vid ? h('video', { src: r.url, poster: r.poster, controls: true, loop: true, muted: true, playsinline: true, preload: 'metadata', 'aria-label': 'Preview of the animation', style: { maxWidth: '100%', borderRadius: '8px', border: '1px solid var(--line)' } }) : gifPreview(r),
     h('div', { class: 'row' }, [h('button', { class: 'primary', onclick: function () { download(fname(ext), new Blob([r.bytes], { type: mime }), mime); } }, vid ? 'Save the video' : 'Save the GIF'), h('button', { onclick: function () { download(fname('-report.html'), reportHtml(r), 'text/html'); } }, 'Save as a web page (HTML report)')])];
+}
+/** The finished GIF with a Pause button. A browser cannot stop an animated picture, so Pause swaps in a still of the first picture and Play starts the animation over. */
+function gifPreview(r) {
+  var img = h('img', { src: r.url, alt: 'Preview of the animation', style: { maxWidth: '100%', borderRadius: '8px', border: '1px solid var(--line)' } });
+  var note = h('span', { class: 'muted small', 'aria-live': 'polite' }), still = '', busy = false;
+  var show = function (src, label, text) { img.src = src; btn.textContent = label; note.textContent = text; };
+  var btn = h('button', { class: 'sm', id: 'gif-pause', onclick: function () {
+    if (btn.textContent === 'Play') { show(r.url, 'Pause', ''); return; }
+    if (busy) return; busy = true;   /* not disabled: that would take the keyboard off the button */
+    createImageBitmap(new Blob([r.bytes], { type: 'image/gif' })).then(function (bm) {   /* of an animated file this is its first picture */
+      if (!still) { var c = document.createElement('canvas'); c.width = bm.width; c.height = bm.height; c.getContext('2d').drawImage(bm, 0, 0); still = c.toDataURL('image/png'); }
+      bm.close(); show(still, 'Play', 'Paused on the first picture.');
+    }).catch(function () { note.textContent = 'This browser could not pause the preview.'; }).then(function () { busy = false; });
+  } }, 'Pause');
+  return h('div', null, [img, h('div', { class: 'row tight' }, [btn, note])]);
 }
 function runGif() {
   if (GX.running) return;

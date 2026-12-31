@@ -4,6 +4,18 @@ Copyright (c) 2026 LFC Foundry. MIT License.
 
 What changed in each build, newest first, for developers, in three depths: Quick (what changed and whether saved files, saved layouts or settings are affected), Details (where it lives, numbers with the browser named) and Deep (design reasons, tests, what was tried). People who use the app read CHANGELOG.md. Builds are stamped `year.month.day.HHMM` (US Eastern). Builds before 2026.10.26 are backfilled from the build log; their Details give the browsers each build was tested in, and docs/BENCHMARKS.md holds the measurements.
 
+## 2026.12.31.0323 · Pause for the GIF preview, leaving a big map, and three rare unreadable cases
+
+### Quick
+The finished GIF preview has Pause and Play; the GIF itself is unchanged. A last-second edit to a big map is kept, and a saved map that cannot be read is held in three more cases. Saved map files and settings are unaffected.
+
+### Details
+- `src/app/72-gif.js`: `gifPreview` swaps the preview for a still of the first picture (`createImageBitmap`); Play restarts. Holding the picture on screen would need the app to play the frames itself.
+- File type label and the line above it no longer say a GIF plays everywhere.
+- `test/browser.test.js` has 1 new check.
+- `src/app/00-core.js`, `src/app/99-boot.js`: on pagehide or hidden, a big map's unkept change is written as one plain record (nfm-graph-late, with commit()) and read at the next start while it is newer than every other save. In Firefox under very heavy load that write can still be missed; the last full save then stands.
+- The save dialog now also covers damaged saved text, an older localStorage copy when IndexedDB fails, and a missing marker.
+
 ## 2026.12.31.0218 · A saved map that cannot be read is never written over
 
 If IndexedDB does not open, does not answer in 10 s, or the packed map cannot be unpacked, a dialog offers Try again or Start a new map, and saveGraph writes nothing until the person chooses.
