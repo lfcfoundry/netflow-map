@@ -4,31 +4,49 @@
 /* ---------------------------------------------------------------- intake */
 var TEXT_EXT = /\.(md|markdown|txt|text|csv|tsv|tab|psv|dsv|prn|json|canvas|jsonl|ndjson|dot|gv|gml|graphml|gexf|xml)$/i, ARCHIVE_EXT = /\.(zip|xlsx|xlsm)$/i, NOTE_EXT = /\.(md|markdown|txt)$/i;
 var MAX_FILES = 5000, MAX_NOTE = 1500000, MAX_ONE = 60000000, MAX_ZIP = 300000000, skippedCount = 0, archiveNotes = [];
+/* one selection or drop: all its files together have a size limit, and only a few are read at a time */
+var MAX_TOTAL = 300000000, MAX_AT_ONCE = 8, reading = 0, waiting = [];
+function inTurn(job) {
+  return new Promise(function (ok) {
+    var go = function () { reading++; job().then(function (r) { reading--; if (waiting.length) waiting.shift()(); ok(r); }); };
+    if (reading < MAX_AT_ONCE) go(); else waiting.push(go);
+  });
+}
+function fits(acc, size) {
+  if (acc.bytes + size <= MAX_TOTAL) { acc.bytes += size; return true; }
+  var n = 'Files past a total of ' + Math.round(MAX_TOTAL / 1e6) + ' MB in one go were not read.'; if (archiveNotes.indexOf(n) < 0) archiveNotes.push(n);
+  return false;
+}
 function asBytes(file) {
   if (file.arrayBuffer) return file.arrayBuffer().then(function (b) { return new Uint8Array(b); });
   return new Promise(function (ok, no) { var fr = new FileReader(); fr.onload = function () { ok(new Uint8Array(fr.result)); }; fr.onerror = no; fr.readAsArrayBuffer(file); });
 }
 /** A .zip or .xlsx: opened here (safely, with limits) into several text files. */
-function readArchive(file, path) {
+function readArchive(file, path, acc) {
   var name = file.name;
   if (file.size > MAX_ZIP) { archiveNotes.push('"' + name + '" is larger than ' + Math.round(MAX_ZIP / 1e6) + ' MB and was not opened.'); return Promise.resolve(null); }
-  busy('Opening ' + name + '…');
-  return NFMZip.ready().then(function (Z) { return Z.expandBlob(file, name); }).then(function (r) {
+  if (!fits(acc, file.size)) return Promise.resolve(null);
+  return inTurn(function () { busy('Opening ' + name + '…'); return NFMZip.ready().then(function (Z) { return Z.expandBlob(file, name); }).then(function (r) {
     r.notes.forEach(function (n) { archiveNotes.push(n); });
     var base = (path && path.indexOf('/') > 0 ? path.replace(/[^\/]*$/, '') : '');
-    return r.files.map(function (f) { return { name: f.name, path: base + name + '!/' + f.path, text: f.text }; });
-  }, function (err) { archiveNotes.push('"' + name + '": ' + (err && err.message || 'could not be opened') ); return null; });
+    return r.files.filter(function (f) { return fits(acc, f.text.length); }).map(function (f) { return { name: f.name, path: base + name + '!/' + f.path, text: f.text }; });
+  }, function (err) { archiveNotes.push('"' + name + '": ' + (err && err.message || 'could not be opened') ); return null; }); });
 }
-function readFile(file, path) {
+function readFile(file, path, acc) {
   return new Promise(function (resolve) {
     var name = file.name, isNote = NOTE_EXT.test(name);
     if (/\.lfc$/i.test(name)) { MAPFILE.queue.push(file); return resolve(null); }   /* a map file is opened whole, not read as text */
-    if (ARCHIVE_EXT.test(name) || file.type === 'application/zip' || file.type === 'application/x-zip-compressed' || /spreadsheetml/.test(file.type || '')) return resolve(readArchive(file, path));
+    if (ARCHIVE_EXT.test(name) || file.type === 'application/zip' || file.type === 'application/x-zip-compressed' || /spreadsheetml/.test(file.type || '')) return resolve(readArchive(file, path, acc));
     if (!TEXT_EXT.test(name) && file.type && !/text|json|csv/.test(file.type)) { skippedCount++; return resolve(null); }
     if (file.size > MAX_ONE || (path && path.indexOf('/') > 0 && isNote && file.size > MAX_NOTE)) { skippedCount++; return resolve(null); }
-    var done = function (t) { resolve({ name: name, path: path || file.webkitRelativePath || name, text: t }); };
-    if (file.text) file.text().then(done, function () { skippedCount++; resolve(null); });
-    else { var fr = new FileReader(); fr.onload = function () { done(String(fr.result)); }; fr.onerror = function () { skippedCount++; resolve(null); }; fr.readAsText(file); }
+    if (!fits(acc, file.size)) return resolve(null);
+    resolve(inTurn(function () {
+      return new Promise(function (ok) {
+        var done = function (t) { ok({ name: name, path: path || file.webkitRelativePath || name, text: t }); }, fail = function () { skippedCount++; ok(null); };
+        if (file.text) file.text().then(done, fail);
+        else { var fr = new FileReader(); fr.onload = function () { done(String(fr.result)); }; fr.onerror = fail; fr.readAsText(file); }
+      });
+    }));
   });
 }
 function hiddenPath(p) { return /(^|\/)(\.[^/]+|node_modules)(\/|$)/.test(p); }
@@ -40,7 +58,7 @@ function walkEntry(entry, path, acc) {
     if (entry.isFile) {
       if (acc.count >= MAX_FILES) { acc.full = true; tooMany(); return resolve(); }
       acc.count++;
-      entry.file(function (f) { readFile(f, path + entry.name).then(function (r) { if (r) acc.files.push.apply(acc.files, [].concat(r)); resolve(); }); }, function () { skippedCount++; resolve(); });
+      entry.file(function (f) { readFile(f, path + entry.name, acc).then(function (r) { if (r) acc.files.push.apply(acc.files, [].concat(r)); resolve(); }); }, function () { skippedCount++; resolve(); });
     } else if (entry.isDirectory) {
       var reader = entry.createReader();
       var more = function () {
@@ -54,7 +72,7 @@ function walkEntry(entry, path, acc) {
   });
 }
 function filesFromDrop(dt) {
-  var acc = { files: [], count: 0 }, items = dt.items;
+  var acc = { files: [], count: 0, bytes: 0 }, items = dt.items;
   if (items && items.length && items[0].webkitGetAsEntry) {
     var entries = [];
     for (var i = 0; i < items.length; i++) { var en = items[i].webkitGetAsEntry(); if (en) entries.push(en); }
@@ -66,7 +84,8 @@ function flatten(list) { var out = []; list.forEach(function (r) { if (r) out.pu
 function filesFromInput(list) {
   var arr = Array.prototype.slice.call(list).filter(function (f) { return !hiddenPath(f.webkitRelativePath || f.name); });
   if (arr.length > MAX_FILES) { arr.length = MAX_FILES; tooMany(); }
-  return Promise.all(arr.map(function (f) { return readFile(f, f.webkitRelativePath || f.name); })).then(flatten);
+  var acc = { bytes: 0 };
+  return Promise.all(arr.map(function (f) { return readFile(f, f.webkitRelativePath || f.name, acc); })).then(flatten);
 }
 function importMode() { return document.querySelector('input[name=mode]:checked').value; }
 function importOptions() { return { format: $('fmt').value, outlineSeparate: $('o-sep').checked, keepDuplicates: $('o-dups').checked }; }

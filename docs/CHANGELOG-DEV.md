@@ -4,6 +4,16 @@ Copyright (c) 2026 LFC Foundry. MIT License.
 
 What changed in each build, newest first, for developers, in three depths: Quick (what changed and whether saved files, saved layouts or settings are affected), Details (where it lives, numbers with the browser named) and Deep (design reasons, tests, what was tried). People who use the app read CHANGELOG.md. Builds are stamped `year.month.day.HHMM` (US Eastern). Builds before 2026.10.26 are backfilled from the build log; their Details give the browsers each build was tested in, and docs/BENCHMARKS.md holds the measurements.
 
+## 2026.12.31.0213 · One selection or drop reads at most 300 MB
+
+### Quick
+All the files of one selection or drop share a limit of 300 MB. Files past it are not read, and a note says so. Saved files and settings are unaffected.
+
+### Details
+- `src/app/10-data.js`: `fits` counts each file before it is read, and `inTurn` reads at most 8 at a time. A zip counts as it is and again as its contents come out, so a large zip can lose its last files.
+- `.lfc` map files are not counted here; they have their own limit.
+- `test/drop-limit.test.js` has 4 new checks.
+
 ## 2026.12.31.0101 · Saved map files: size limit and damaged pictures
 
 ### Quick
