@@ -180,23 +180,53 @@ function clearPins(ids) {
   saveView(); refreshMap('look');
 }
 function layoutPositions() { var m = new Map(); S.L.nodes.forEach(function (n) { m.set(n.nodeId || n.id, n); }); return m; }
+/**
+ * Pushes the picked items (pick: their places in the lists, in order) away from whatever they overlap, for at most 40 rounds. X, Y and R (half the
+ * width) are lists by place, and X and Y are changed. An item is compared only with the items near it, found through a grid, in the order of the
+ * lists: that gives exactly the places that comparing every picked item with every other item gives (test/move-apart.test.js checks it).
+ * The few very large items (the top 1 in 100) are always compared, so one huge item does not make every search wide.
+ */
+function pushApart(X, Y, R, pick) {
+  var n = X.length, gap = 10, sel = new Uint8Array(n), i, sorted = Float64Array.from(R).sort(), lim = n ? sorted[Math.max(0, n - 1 - Math.floor(n / 100))] : 0, big = [];
+  pick.forEach(function (a) { sel[a] = 1; });
+  for (i = 0; i < n; i++) if (R[i] > lim) big.push(i);
+  var cell = Math.max(1, lim * 2 * 1.15 + gap), grid = new Map(), key = function (cx, cy) { return cx * 67108864 + cy; }, at = new Float64Array(n);
+  var put = function (j) { var k = key(Math.floor(X[j] / cell), Math.floor(Y[j] / cell)), l = grid.get(k); at[j] = k; if (l) l.push(j); else grid.set(k, [j]); };
+  for (i = 0; i < n; i++) if (R[i] <= lim) put(i);
+  /* Every item that could touch item a while a stays within one cell of (ax, ay), in list order. */
+  var near = function (a, ax, ay) {
+    var out = [], r = (R[a] + lim) * 1.15 + gap + cell, x0 = Math.floor((ax - r) / cell), x1 = Math.floor((ax + r) / cell), y0 = Math.floor((ay - r) / cell), y1 = Math.floor((ay + r) / cell);
+    var add = function (l) { for (var q = 0; q < l.length; q++) out.push(l[q]); };
+    if (!((x1 - x0 + 1) * (y1 - y0 + 1) <= grid.size)) grid.forEach(add);   /* also when a place is not a number */
+    else for (var cx = x0; cx <= x1; cx++) for (var cy = y0; cy <= y1; cy++) { var l = grid.get(key(cx, cy)); if (l) add(l); }
+    add(big); return Int32Array.from(out).sort();
+  };
+  for (var it = 0; it < 40; it++) {
+    var moved = false;
+    for (var p = 0; p < pick.length; p++) {
+      var a = pick[p], ax = X[a], ay = Y[a], list = near(a, ax, ay), went = false;
+      for (var q = 0; q < list.length; q++) {
+        var b = list[q]; if (b === a || (q && b === list[q - 1])) continue;   /* very far out, two squares can share a key, and then an item is listed twice */
+        var dx = X[a] - X[b], dy = Y[a] - Y[b], need = (R[a] + R[b]) * 1.15 + gap; if (Math.abs(dx) >= need || Math.abs(dy) >= need) continue;
+        var d = Math.hypot(dx, dy) || 0.01; if (d >= need) continue;
+        var push = (need - d) * (sel[b] ? 0.5 : 1); X[a] += dx / d * push; Y[a] += dy / d * push; went = true;
+        if (Math.abs(X[a] - ax) > cell || Math.abs(Y[a] - ay) > cell) {   /* pushed out of the searched area: search again from here, and go on after b */
+          ax = X[a]; ay = Y[a]; list = near(a, ax, ay); q = 0; while (q < list.length && list[q] <= b) q++; q--;
+        }
+      }
+      if (went) { moved = true; if (R[a] <= lim) { var old = grid.get(at[a]); old.splice(old.indexOf(a), 1); if (!old.length) grid.delete(at[a]); put(a); } }
+    }
+    if (!moved) break;
+  }
+}
 /** Moves the chosen items slightly apart from each other and from anything they overlap (never touches the rest). */
 function separateItems(ids) {
   if (!canDrag()) { toast('Moving items by hand works in the Network view.'); return; }
-  var pos = layoutPositions(), sel = new Set(ids), P = {}, gap = 10, out = {};
-  pos.forEach(function (n, id) { P[id] = [n.cx, n.cy, n.w / 2]; });
-  for (var it = 0; it < 40; it++) {
-    var moved = false;
-    ids.forEach(function (a) {
-      var A = P[a]; if (!A) return;
-      pos.forEach(function (n, b) {
-        if (a === b) return; var B = P[b], dx = A[0] - B[0], dy = A[1] - B[1], d = Math.hypot(dx, dy) || 0.01, need = (A[2] + B[2]) * 1.15 + gap;
-        if (d < need) { var push = (need - d) * (sel.has(b) ? 0.5 : 1); A[0] += dx / d * push; A[1] += dy / d * push; moved = true; }
-      });
-    });
-    if (!moved) break;
-  }
-  ids.forEach(function (id) { if (P[id]) out[id] = [P[id][0], P[id][1]]; });
+  var pos = layoutPositions(), place = new Map(), X = [], Y = [], R = [], out = {};
+  pos.forEach(function (n, id) { place.set(id, X.length); X.push(n.cx); Y.push(n.cy); R.push(n.w / 2); });
+  ids = ids.filter(function (id) { return place.has(id); });
+  pushApart(X, Y, R, ids.map(function (id) { return place.get(id); }));
+  ids.forEach(function (id) { var q = place.get(id); out[id] = [X[q], Y[q]]; });
   setPins(out); toast('Moved apart slightly. Drag any item to fine-tune.');
 }
 function spreadItems(ids, f) {

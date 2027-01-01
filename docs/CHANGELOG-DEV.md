@@ -4,6 +4,19 @@ Copyright (c) 2026 LFC Foundry. MIT License.
 
 What changed in each build, newest first, for developers, in three depths: Quick (what changed and whether saved files, saved layouts or settings are affected), Details (where it lives, numbers with the browser named) and Deep (design reasons, tests, what was tried). People who use the app read CHANGELOG.md. Builds are stamped `year.month.day.HHMM` (US Eastern). Builds before 2026.10.26 are backfilled from the build log; their Details give the browsers each build was tested in, and docs/BENCHMARKS.md holds the measurements.
 
+## 2026.12.31.2300 · "Move apart" looks only at nearby items
+
+### Quick
+"Move apart" in the Network view gives the same places much sooner on big maps. Saved files and settings are unaffected.
+
+### Details
+- `src/app/32-interact.js`: `pushApart()` finds what each picked item overlaps through a grid, where `separateItems()` compared it with every item for up to 40 rounds.
+- 10,000 items, middle of 4 runs of each version, taking turns: 200 picked, Chromium 156 5,234 to 149 ms and Firefox 158 5,398 to 122 ms; 500 picked, 10,648 to 178 ms and 14,971 to 140 ms.
+- New `test/move-apart.test.js`: 120 random maps give the same places to the last digit as comparing with every item.
+
+### Deep
+The order of the pushes decides the result, so nearby items are visited in list order, and the search is repeated when a push carries an item out of the searched area. The largest 1 in 100 items are always compared, so one huge item does not widen every search.
+
 ## 2026.12.31.1446 · Beeswarm never hides a row
 
 ### Quick
