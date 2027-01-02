@@ -11,16 +11,18 @@ function steerFor() {
   var skip = null; if (DRAG && DRAG.ids) { skip = {}; DRAG.ids.forEach(function (id) { skip[id] = 1; }); }
   return { b: STEER.b, skip: skip };
 }
+/** A picture's links in the data's order (src/scene-alias.js may draw the widest last): the bends depend on the order they are worked out in. */
+function inDataOrder(sc) { return sc.curves.slice().sort(function (a, b) { return a.edge - b.edge; }); }
 /** After every new picture: if items, sizes, widths or settings differ from what the bends were made for, work them out again in the background and draw once more. */
 function steerCheck() {
   if (!steerOn() || steerTooMany() || DRAG || !client) return;
   var L = S.L, sc = S.scene, at = new Map(), X = [], Y = [], R = [], A = [], B = [], W = [], names = [], ks = NFMSteer.keys(L.edges), st = NFMSteer.clean(S.V.steer);
   /* data with states: one set of bends for all of them, from the widest each link gets in any state, so playing and a GIF come out the same whichever state is on screen */
   var fr = hasStates() && ST.frames && ST.key === frameKey() ? ST.frames : null, wide = null;
-  if (fr) { L = fr[0]; ks = NFMSteer.keys(L.edges); wide = new Map(); fr.forEach(function (f) { applyPins(f); var s = NFMScene.make(f, sceneOpts()), k = NFMSteer.keys(f.edges); s.curves.forEach(function (c) { var q = k[c.edge], w = wide.get(q); if (!w) wide.set(q, { from: c.from, to: c.to, w: c.w }); else if (c.w > w.w) w.w = c.w; }); }); }
+  if (fr) { L = fr[0]; ks = NFMSteer.keys(L.edges); wide = new Map(); fr.forEach(function (f) { applyPins(f); var s = NFMScene.make(f, sceneOpts()), k = NFMSteer.keys(f.edges); inDataOrder(s).forEach(function (c) { var q = k[c.edge], w = wide.get(q); if (!w) wide.set(q, { from: c.from, to: c.to, w: c.w }); else if (c.w > w.w) w.w = c.w; }); }); }
   L.nodes.forEach(function (n) { if (n._st && n._st.hide) return; at.set(n.id, X.length); X.push(n.cx); Y.push(n.cy); R.push(n.w / 2 * (n._st && n._st.scale ? n._st.scale : 1)); });
   var add = function (c, name) { var a = at.get(c.from), b = at.get(c.to); if (a === undefined || b === undefined) return; A.push(a); B.push(b); W.push(c.w); names.push(name); };
-  if (wide) wide.forEach(add); else sc.curves.forEach(function (c) { add(c, ks[c.edge]); });
+  if (wide) wide.forEach(add); else inDataOrder(sc).forEach(function (c) { add(c, ks[c.edge]); });
   var key = JSON.stringify([st, X, Y, R, A, B, W]);
   if (key === STEER.key) return;
   STEER.key = key; var run = ++STEER.run;

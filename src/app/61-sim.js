@@ -367,14 +367,14 @@ function dotsWanted() { return S.tab === 'map' && SC().dots && !!S.simSnap && !!
 function dotList() {
   var sc = liveScene(), L = S.L, mv = S.simSnap && S.simSnap.moves; if (!sc || !L || !mv) return [];
   var key = S.simVer + '|' + sc.curveCount() + '|' + S.gver; if (DOTS.key === key && DOTS.sc === sc) return DOTS.list;
-  var out = [], mx = 0, tr = new Float64Array(sc.curves.length), i;
-  for (i = 0; i < sc.curves.length; i++) {
-    var cv = sc.curves[i]; if (cv.edge === undefined || cv.edge < 0 || cv.back) continue;
+  var out = [], mx = 0, cs = sc.bigLast ? inDataOrder(sc) : sc.curves, tr = new Float64Array(cs.length), i;   /* the data's order, so the 1,600 limit never leaves out the widest links only because they are drawn last */
+  for (i = 0; i < cs.length; i++) {
+    var cv = cs[i]; if (cv.edge === undefined || cv.edge < 0 || cv.back) continue;
     var e = L.edges[cv.edge], s = 0; if (e && e.orig) for (var q = 0; q < e.orig.length; q++) s += mv[e.orig[q]] || 0; else if (e && e.oi !== undefined) s = mv[e.oi] || 0;
     tr[i] = s; if (s > mx) mx = s;
   }
-  if (mx > 0) for (i = 0; i < sc.curves.length; i++) if (tr[i] > 0) {
-    var cnt = 1 + Math.floor(Math.sqrt(tr[i] / mx) * 5); out.push({ cv: sc.curves[i], n: cnt, sp: 0.18 + 0.5 * (tr[i] / mx), ph: (i * 0.618) % 1 });
+  if (mx > 0) for (i = 0; i < cs.length; i++) if (tr[i] > 0) {
+    var cnt = 1 + Math.floor(Math.sqrt(tr[i] / mx) * 5); out.push({ cv: cs[i], n: cnt, sp: 0.18 + 0.5 * (tr[i] / mx), ph: (i * 0.618) % 1 });
     if (out.length > 1600) break;
   }
   DOTS.key = key; DOTS.sc = sc; DOTS.list = out; return out;
