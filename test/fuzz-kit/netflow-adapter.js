@@ -32,6 +32,7 @@ window.__fuzzConfig = function (seed) {
       { name: 'arrange', weight: 2, run: function (c) { NFM.setV({ view: 'network', arrange: c.pick(ARR) }); return settle().then(frame); } },
       { name: 'color', weight: 2, run: function (c) { NFM.setV({ colorBy: c.pick(COLORS) }); return settle().then(frame); } },
       { name: 'line-width', weight: 3, run: function (c) { NFM.setV({ widthMul: 0.3 + 2.7 * c.rand() }); NFM.scheduleScene(); return frame(); } },
+      { name: 'steer', weight: 2, run: function (c) { NFM.setV({ steer: { on: c.pick([true, true, false]), max: c.pick([0.05, 0.44, 0.6]), gap: c.pick([0, 3, 30]), pair: c.pick([0, 20, 60]), cross: c.pick([0, 50, 100]), head: c.pick([0, 2, 20]) } }, 'look'); return frame(); } },
       { name: 'curve', weight: 2, run: function (c) { NFM.setV({ curve: c.pick([0, 0.2, 0.6]) }); NFM.scheduleScene(); return frame(); } },
       { name: 'label-top', weight: 1, run: function (c) { NFM.setV({ labels: { items: { topN: c.int(101), scale: 0.5 + 2 * c.rand() } } }); NFM.scheduleScene(); return frame(); } },
       { name: 'tab', weight: 2, run: function (c) { NFM.showTab(c.pick(['map', 'adv', 'map'])); return frame(); } },

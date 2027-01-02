@@ -664,6 +664,15 @@ async function open() {
 
   blk('styled');
   /* styled shapes, icons and group blobs draw the same in every backend */
+  {
+    const r = await ev(async () => {
+      const z = (t) => new Promise((q) => setTimeout(q, t)), S = NFM.state, wait = async (f) => { for (let t = 0; t < 10000 && !f(); t += 50) await z(50); return !!f(); }, pic = () => JSON.stringify(S.scene.curves.map((c) => c.P)), keep = { view: S.V.view, arrange: S.V.arrange, curve: S.V.curve };
+      NFM.setV({ view: 'network', arrange: 'stress', curve: 0, steer: { on: false } }); await wait(() => S.L && S.L.view === 'network' && !S.L.is3d && S.scene && !S.mapBusy); await z(300);
+      const m = S.L.edges.length, off = pic(); NFM.setV({ steer: { on: true } }, 'look'); const on = await wait(() => S.scene.steered > 0), bent = pic(), picks = S.scene.curves.filter((c) => !c.line).every((c) => c.P.every(isFinite));
+      NFM.setV({ steer: { on: false } }, 'look'); await z(200); const back = pic() === off; NFM.setV(keep); await wait(() => S.L && S.L.view === keep.view); await z(200); return { m, on, changed: bent !== off, picks, back };
+    });
+    say(r.on && r.changed && r.picks && r.back, 'Link paths, Steered: ' + r.m + ' links get their own bends, and the straight picture comes back unchanged' + (r.on && r.changed && r.picks && r.back ? '' : ' ' + JSON.stringify(r)));
+  }
   await ev(() => { NFM.state.V.rules = [{ id: 1, target: 'nodes', on: true, when: { type: 'all' }, set: { shape: 'hexagon', scale: 1.4 } }, { id: 2, target: 'nodes', on: true, when: { type: 'ends' }, set: { icon: 'flag', iconMode: 'inside' } }]; NFM.setV({ hulls: true }, 'look'); }); await settle(300);
   const styled = async (be, key) => ev(async ([be, key]) => { const m = NFM.manager(); if (be !== 'canvas2d') m.canary[be] = { ok: true }; await m.use(be); if (m.r.name !== be) return { err: 'n/a' }; NFM.state.view = { k: 0.9, tx: 40, ty: 40 }; m.r.draw(NFM.state.view); const s = m.r.snapshot(); await m.r.flush(); window.__px.keep[key] = s; return {}; }, [be, key]);
   await styled('canvas2d', 'sbase');

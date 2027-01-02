@@ -294,7 +294,7 @@ function panelLook() {
     k1.push(field('Arrangement', select(Object.keys(ARR).map(function (k) { return [k, ARR[k]]; }), V.arrange, function (v) { setV({ arrange: v }); }), adv.text));
     if (adv.offer) k1.push(h('div', { class: 'row tight' }, [h('button', { class: 'sm', onclick: function () { setV({ arrange: adv.offer }); } }, 'Use ' + ARR[adv.offer].toLowerCase())]));
     k1.push(check('Group shapes (soft blobs around each group)', V.hulls, function (on) { setV({ hulls: on }, 'look'); }));
-    k1.push(slider('Curved links', V.curve, 0, 0.6, 0.05, function (x) { V.curve = x; saveView(); scheduleScene(); }, function (x) { return x ? Math.round(x * 100) + '%' : 'straight'; }));
+    steerPanel().forEach(function (x) { k1.push(x); });
     k1.push(check('Fisheye (magnifies around the mouse)', V.lens.on, function (on) { V.lens.on = on; saveView(); if (on && !S.lens) S.lens = { x: 0, y: 0, r: 0 }; makeScene(false); }));
     if (V.lens.on) k1.push(slider('Fisheye strength', V.lens.d, 0.5, 10, 0.5, function (x) { V.lens.d = x; saveView(); scheduleScene(); }));
     if (L && L.is3d) {
@@ -544,7 +544,7 @@ function panelStyle() {
 }
 
 /* ---- Views */
-var SNAP_KEYS = ['view', 'arrange', 'colorBy', 'sizeBy', 'widthBy', 'edgeColorBy', 'linkLabels', 'labelCol', 'dir', 'spread', 'fold', 'merge', 'rows', 'chapters', 'openCh', 'minimap', 'bundle', 'taper', 'tagLen', 'spineCol', 'better', 'wrap', 'ruler', 'downLanes', 'laneBy', 'agg', 'strongest', 'facets', 'around', 'block', 'hideKinds', 'only', 'sets', 'marks', 'rules', 'palette', 'ramp', 'groupColors', 'widthScale', 'widthMul', 'hulls', 'curve', 'valueLabels', 'lab', 'lens', 'cam', 'vocab', 'pins', 'turns', 'sk', 'fmt'];
+var SNAP_KEYS = ['view', 'arrange', 'colorBy', 'sizeBy', 'widthBy', 'edgeColorBy', 'linkLabels', 'labelCol', 'dir', 'spread', 'fold', 'merge', 'rows', 'chapters', 'openCh', 'minimap', 'bundle', 'taper', 'tagLen', 'spineCol', 'better', 'wrap', 'ruler', 'downLanes', 'laneBy', 'agg', 'strongest', 'facets', 'around', 'block', 'hideKinds', 'only', 'sets', 'marks', 'rules', 'palette', 'ramp', 'groupColors', 'widthScale', 'widthMul', 'hulls', 'curve', 'steer', 'valueLabels', 'lab', 'lens', 'cam', 'vocab', 'pins', 'turns', 'sk', 'fmt'];
 function snapshot() { var o = {}; SNAP_KEYS.forEach(function (k) { o[k] = JSON.parse(JSON.stringify(S.V[k] === undefined ? null : S.V[k])); }); return o; }
 /** Only known settings of the right kind are accepted from shared text. */
 function cleanSnapshot(o) {
@@ -565,9 +565,11 @@ function cleanSnapshot(o) {
     else if (k === 'turns') out[k] = cleanTurns(v);
     else if (k === 'pins') { if (v && typeof v === 'object') { var p = {}; Object.keys(v).slice(0, 20).forEach(function (vk) { if (v[vk] && typeof v[vk] === 'object') { p[vk] = {}; Object.keys(v[vk]).slice(0, 5000).forEach(function (id) { var a = v[vk][id]; if (Array.isArray(a) && typeof a[0] === 'number' && typeof a[1] === 'number') p[vk][id] = [a[0], a[1]]; }); } }); out[k] = p; } }
     else if (k === 'fmt') { out[k] = NFMLook.clean(v); }
+    else if (k === 'steer') { if (v && typeof v === 'object') out[k] = NFMSteer.clean(v); }
     else if (k === 'sk') { var sk = cleanSk(v); if (sk) out[k] = sk; }
     else if (k === 'lab' || k === 'lens' || k === 'cam') { if (v && typeof v === 'object') { var q = JSON.parse(JSON.stringify(D[k])); Object.keys(q).forEach(function (a) { if (v[a] && typeof v[a] === 'object' && typeof q[a] === 'object') { Object.keys(q[a]).forEach(function (b) { if (typeof v[a][b] === typeof q[a][b]) q[a][b] = v[a][b]; }); } else if (typeof v[a] === typeof q[a]) q[a] = v[a]; }); out[k] = q; } }
   });
+  if (out.view && o.steer === undefined) out.steer = NFMSteer.clean(null);   /* a view saved before steered links had straight or bent ones */
   if (out.view && !VIEWS.some(function (x) { return x[0] === out.view; })) delete out.view;
   if (out.arrange !== undefined && !own(ARR, out.arrange)) delete out.arrange;
   if (out.palette !== undefined && !own(NFMScene.PALETTES, out.palette)) delete out.palette;   /* names on a fixed list only: "constructor" used to be accepted and then broke every drawing */

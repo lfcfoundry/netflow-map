@@ -4,6 +4,17 @@ Copyright (c) 2026 LFC Foundry. MIT License.
 
 What changed in each build, newest first, for developers, in three depths: Quick (what changed and whether saved files, saved layouts or settings are affected), Details (where it lives, numbers with the browser named) and Deep (design reasons, tests, what was tried). People who use the app read CHANGELOG.md. Builds are stamped `year.month.day.HHMM` (US Eastern). Builds before 2026.10.26 are backfilled from the build log; their Details give the browsers each build was tested in, and docs/BENCHMARKS.md holds the measurements.
 
+## 2027.01.02.0032 · Link paths: steered links in the Network view
+
+### Quick
+New choice on the Look tab, off by default: Straight, One bend for all (the old Curved links slider) or Steered. Saved views gain one key, `steer` ({on, max, gap, pair, cross, head}); older files open as before. With steering off the scene is byte-identical to 2026.12.31.2300.
+
+### Details
+Data with states gets one set of bends for all states (widest width of each link in any state). `src/steer.js`: `plan()` runs as the engine worker's `steer` job and gives each link a bend (share of its length); `shape()` bends the links of a finished scene, called by `src/scene-alias.js` when the page passes `o.steer` (so the vendored scene module is untouched, and GIF, PNG and SVG follow). `src/app/34-steer.js`: the panel, when to work the bends out again, and the wait before an export. Flat Network maps with up to 300 links; above that the panel says so. Links of an item being dragged are plain until it is dropped.
+
+### Deep
+Cost of a picture: links over items they don't join, crossings (more at narrow angles), links lying on each other, crowded arrowheads, two directions too close, and bending itself. Each link tries up to 27 bends against the others where they are now, in turn, until nothing improves (8, 4 or 1 fixed starts by size), then a fine pass. No clock and no chance in it: the same picture always gets the same bends. 500 links took 1.7 s in Firefox 158 with no fewer links over items, so the limit is 300 (one run each, not a benchmark). Following published design advice, see docs/CREDITS.md; none of the authors' code is used.
+
 ## 2026.12.31.2300 · "Move apart" looks only at nearby items
 
 ### Quick

@@ -206,7 +206,7 @@ function sceneOpts() {
   var lk = lookNames();
   var o = {
     theme: lk.theme, colorBy: engineColor(), palette: lk.palette || V.palette, ramp: lk.ramp || V.ramp, groupColors: V.groupColors, groupOrder: allGroupOrder(dg), story: S.story, lab: V.lab, widthScale: V.widthScale, widthMul: V.widthMul, hulls: V.hulls,
-    cam: V.cam, curve: V.curve, edgeValueLabels: V.valueLabels, ruler: V.ruler, taper: V.taper, lens: V.lens.on ? { x: S.lens ? S.lens.x : 0, y: S.lens ? S.lens.y : 0, r: S.lens ? S.lens.r : 0, d: V.lens.d } : null,
+    cam: V.cam, curve: steerOn() ? 0 : V.curve, edgeValueLabels: V.valueLabels, ruler: V.ruler, taper: V.taper, lens: V.lens.on ? { x: S.lens ? S.lens.x : 0, y: S.lens ? S.lens.y : 0, r: S.lens ? S.lens.r : 0, d: V.lens.d } : null,
     chName: function (c) { return chLabel(c, /^sys:(count|flow)$/.test(c) || c === 'weight' ? 'edges' : 'nodes'); }
   };
   if (sm.any) {
@@ -234,6 +234,7 @@ function sceneOpts() {
     var t = NFMColumns.split(V.linkLabels); if (!t || t.t !== 'col' || !e.orig) return e.label;
     var x = dg.edges[e.orig[0]], v = x && x.attrs ? x.attrs[t.key] : ''; return v === undefined || v === null ? '' : (typeof v === 'number' ? NFMColumns.fmt(v) : String(v));
   };
+  var st = steerFor(); if (st) o.steer = st;
   if (V.linkLabels === 'none') { o.lab = Object.assign({}, V.lab, { links: Object.assign({}, V.lab.links, { show: false }) }); }
   return o;
 }
@@ -334,7 +335,7 @@ function makeScene(fit) {
   var so0 = sceneOpts();
   if (S.L.is3d && mgr && mgr.r && mgr.r.rigPrepare) { mgr.r.rigPrepare(); S.camPlan = {}; so0.plan = S.camPlan; so0.rig = true; }   /* a big 3D map is ready to turn on the card from the first drag */
   S.scene = NFMScene.make(S.L, so0);
-  editKey(S.scene); keepPacked(S.scene);
+  editKey(S.scene); keepPacked(S.scene); steerCheck();
   S.sceneMs = performance.now() - t0;
   if (window.NFMReport) window.NFMReport.time('scene build', S.sceneMs);
   applyStyle(true, true);
@@ -358,7 +359,7 @@ function scheduleScene(camOnly, keepLook) {
     if (sceneCamOnly && S.L.is3d) { so.plan = S.camPlan || (S.camPlan = {}); if (r && r.rigPrepare) { r.rigPrepare(); so.rig = true; } } else S.camPlan = null;
     /* only item moves and label sizes keep link looks; any other change starts the looks over */
     if (sceneKeepLook && !S.L.is3d) so.lookPlan = S.lookPlan || (S.lookPlan = {}); else S.lookPlan = null;
-    sceneCamOnly = true; sceneKeepLook = true; S.scene = NFMScene.make(S.L, so); editKey(S.scene); applyStyle(true, !!r); if (r) r.setScene(S.scene); keepPacked(S.scene); requestDraw();
+    sceneCamOnly = true; sceneKeepLook = true; S.scene = NFMScene.make(S.L, so); editKey(S.scene); applyStyle(true, !!r); if (r) r.setScene(S.scene); keepPacked(S.scene); steerCheck(); requestDraw();
   });
 }
 /** While a big 3D map turns, the picture lives on the card and the lists in the scene are out of date. A moment after the turning stops (or when something needs them: saving, printing) they are made again. */

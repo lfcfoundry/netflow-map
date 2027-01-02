@@ -207,7 +207,7 @@ function gifDrawPool(job) {
 function makeGif(o, progress, stop) {
   var t0 = performance.now(), mode = gifMode();
   var getFrames = mode === 'states' ? ensureFrames(function (i, n) { progress(0, 1, 'Preparing state ' + i + ' of ' + n + '…'); }) : Promise.resolve(null);
-  return getFrames.then(function (frames) {
+  return getFrames.then(function (frames) { return steerReady().then(function () { return frames; }); }).then(function (frames) {
     var plan = gifPlan(o, frames), keys = plan.filter(function (p) { return p.key; }); if (o.preview) { plan = [keys[0]]; keys = plan; } var W, H, view, host, rend, filt = NFMGifFx.cleanFilter(o.filter), useFilter = !NFMGifFx.isPlainFilter(filt);
     var ux0 = Infinity, uy0 = Infinity, ux1 = -Infinity, uy1 = -Infinity;
     keys.forEach(function (p) { var sc = gifScene(p, o); ux0 = Math.min(ux0, sc.x0); uy0 = Math.min(uy0, sc.y0); ux1 = Math.max(ux1, sc.x0 + sc.w); uy1 = Math.max(uy1, sc.y0 + sc.h); });

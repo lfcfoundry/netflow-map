@@ -6,7 +6,7 @@ var NFMEngineClient = (function () {
   'use strict';
   /**
    * What the engine does for each kind of job. It runs inside the worker (its text is copied there) or on the page, so it may only
-   * use its arguments: st = { G, ver, P, sim }, API = { E, SIM, CHK, C }.
+   * use its arguments: st = { G, ver, P, sim }, API = { E, SIM, CHK, C, STEER }.
    */
   function dispatch(d, st, API) {
     var E = API.E, i;
@@ -38,6 +38,7 @@ var NFMEngineClient = (function () {
       case 'compare': return E.compare(st.G, d.opts);
       case 'impFull': return E.impFull(st, d.opts && d.opts.tok);
       case 'layoutKey': return { layoutKey: E.layoutKey(st.G, d.opts, st) };
+      case 'steer': return { steer: API.STEER.plan(d.opts) };
       case 'check': return API.CHK.run(st.G, d.opts);
       case 'simStart': {
         st.P = E.prepare(st.G, d.prep || {});
@@ -151,7 +152,7 @@ var NFMEngineClient = (function () {
     };
     return P;
   }
-  var WORKER_MAIN = '\nvar warmBuild = ' + warmBuild.toString() + '\nfunction __warm(){warmBuild(__API);}\nvar dispatch = ' + dispatch.toString() + '\nvar helperPool = ' + helperPool.toString() + '\nvar __st={G:null,R:null,ver:-1,P:null,sim:null};function __back(d,b){if(d.same)return b;if(d.at){var a=b.slice();for(var k=0;k<d.at.length;k++)a[d.at[k]]=d.was[k];return a;}return b.slice(0,d.p).concat(d.mid,b.slice(b.length-d.s));}function __parts(g){var o=Object.assign({},g),n=g.nodes,e=g.edges,i,Z=6000,r={n:[],e:[]};o.nodes=[];o.edges=[];r.head=JSON.stringify(o);for(i=0;i<n.length;i+=Z)r.n.push(JSON.stringify(n.slice(i,i+Z)));for(i=0;i<e.length;i+=Z)r.e.push(JSON.stringify(e.slice(i,i+Z)));return r;}var __API={E:NFMEngine,SIM:NFMSim,CHK:NFMCheck,C:NFMColumns};var __HP=helperPool(__API);self.onmessage=function(e){var d=e.data;try{' +
+  var WORKER_MAIN = '\nvar warmBuild = ' + warmBuild.toString() + '\nfunction __warm(){warmBuild(__API);}\nvar dispatch = ' + dispatch.toString() + '\nvar helperPool = ' + helperPool.toString() + '\nvar __st={G:null,R:null,ver:-1,P:null,sim:null};function __back(d,b){if(d.same)return b;if(d.at){var a=b.slice();for(var k=0;k<d.at.length;k++)a[d.at[k]]=d.was[k];return a;}return b.slice(0,d.p).concat(d.mid,b.slice(b.length-d.s));}function __parts(g){var o=Object.assign({},g),n=g.nodes,e=g.edges,i,Z=6000,r={n:[],e:[]};o.nodes=[];o.edges=[];r.head=JSON.stringify(o);for(i=0;i<n.length;i+=Z)r.n.push(JSON.stringify(n.slice(i,i+Z)));for(i=0;i<e.length;i+=Z)r.e.push(JSON.stringify(e.slice(i,i+Z)));return r;}var __API={E:NFMEngine,SIM:NFMSim,CHK:NFMCheck,C:NFMColumns,STEER:typeof NFMSteer==="undefined"?null:NFMSteer};var __HP=helperPool(__API);self.onmessage=function(e){var d=e.data;try{' +
     'if(d.type==="port"){var pt=e.ports[0];pt.onmessage=function(m){var r1;try{r1=__API.E.pieceJob(m.data);}catch(er){pt.postMessage({ok:false,error:String(er&&er.message||er)});return;}pt.postMessage({ok:true,result:r1},r1.X&&r1.X.buffer?[r1.X.buffer]:[]);};return;}' +   // in a helper thread: pieces come on the port from the engine worker
     'if(d.type==="helpersOk"){__HP.can=true;__API.pieces=__HP.run;return;}' +
     'if(d.type==="helperPorts"){__HP.got(Array.prototype.slice.call(e.ports||[]),d.error);return;}' +
@@ -400,7 +401,7 @@ var NFMEngineClient = (function () {
       return self.sendWhole(call, graph, ver);   // the worker did not have the graph before: the whole graph
     });
   };
-  /** Runs a job (build, compare, check, simStart, simRun, simExact, sweep). If a newer request of the same kind arrives while one waits, only the newest waits its turn. */
+  /** Runs a job (build, compare, steer, check, simStart, simRun, simExact, sweep). If a newer request of the same kind arrives while one waits, only the newest waits its turn. */
   Client.prototype.run = function (type, opts, extra) {
     var self = this;
     if (this.parkTimer) { clearTimeout(this.parkTimer); this.parkTimer = null; }
@@ -415,7 +416,7 @@ var NFMEngineClient = (function () {
   Client.prototype.pump = function () {
     var self = this;
     if (self.busy || !self.queues) return;
-    var key = null, order = ['view', 'check', 'simStart', 'simRun', 'simExact', 'sweep'], i;
+    var key = null, order = ['view', 'steer', 'check', 'simStart', 'simRun', 'simExact', 'sweep'], i;
     for (i = 0; i < order.length; i++) if (self.queues[order[i]]) { key = order[i]; break; }
     if (!key) return;
     var job = self.queues[key]; self.queues[key] = null; self.busy = job;
@@ -428,7 +429,7 @@ var NFMEngineClient = (function () {
       setTimeout(function () {
         try {
           self.pageRuns = (self.pageRuns || 0) + 1;
-          var E = self.onMain(), API = { E: E, SIM: NFMSim, CHK: NFMCheck, C: NFMColumns };
+          var E = self.onMain(), API = { E: E, SIM: NFMSim, CHK: NFMCheck, C: NFMColumns, STEER: typeof NFMSteer === 'undefined' ? null : NFMSteer };
           if (!self.st || self.st.ver !== ver) self.st = { G: NFMColumns.derive(self.graph), ver: ver, P: null, sim: null };
           var r = dispatch(msg, self.st, API); self.lazy(r); self.impLate(r); job.resolve({ L: r, res: r, ms: Date.now() - t0, total: Date.now() - t0 });
         } catch (err) { job.reject(err); }
