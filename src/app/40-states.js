@@ -113,7 +113,7 @@ function ensureFrames(onProgress) {
   };
   ST.pending = step(0).then(function (fr) {
     if (token !== ST.token) throw new Error('superseded');
-    keepUpright(fr[0], true); holdPositions(fr); shareRanges(fr); ST.frames = fr; ST.key = key; ST.pending = null; return fr;
+    keepUpright(fr[0], true); holdPositions(fr); shareRanges(fr); ST.frames = fr; ST.key = key; ST.pending = null; steerCheck(); return fr;
   }, function (err) { if (token === ST.token) ST.pending = null; throw err; });
   return ST.pending;
 }
@@ -215,6 +215,7 @@ function showLayout(L) {
   S.keyMap = null; applyStyle(true, !!(mgr && mgr.r));
   if (mgr && mgr.r) mgr.r.setScene(S.scene);
   requestDraw();
+  if (!ST.playing) steerCheck();
   ST.makeMs = performance.now() - t0; ST.lastMake = performance.now();
 }
 function withFrames(fn) {

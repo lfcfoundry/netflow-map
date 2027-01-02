@@ -6,6 +6,11 @@ What changed in Netflow Map, in plain words, newest first. Developer notes, in t
 
 Tested one browser at a time in Firefox 158.0, ungoogled-chromium 156.0.8078.79 and WebKitGTK 2.54.5 (the December 17 build; earlier builds used Firefox 158.0, ungoogled-chromium 155 and WebKitGTK 2.52.6). Not tested for any build: Safari itself, any iPhone, Chrome on a phone.
 
+## January 2
+
+- New choice for the Network view, on the Look tab: Link paths. "Steered" gives each link its own gentle bend, so the two directions between a pair come apart and links go around items they don't belong to. Five settings change how far links bend, how much room they keep and how hard they avoid crossings. It works on flat maps with up to 300 links, and it is off until you choose it (2027.01.02.0032).
+- The Curved links slider is now under Link paths, as "One bend for all" (2027.01.02.0032).
+
 ## December 31
 
 - "Move apart" on a big map no longer freezes the page: 200 picked items out of 10,000 take about 0.1 seconds instead of 5. The items land in exactly the same places (2026.12.31.2300).

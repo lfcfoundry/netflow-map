@@ -172,7 +172,8 @@ function moveItems(list, rebuild) {
   var fast = !rebuild && moveInPlace(ids, slot, key); if (!fast) scheduleScene(false, true);
   return { fast: fast };
 }
-function endNodeDrag() { var was = DRAG; DRAG = null; if (was && was.sk) { skEndDrag(); return; } if (was && was.fast) settleDrop(); /* the picture's outer box, pick grid and link hover index were left as they were while moving: work them out again once */ saveView(); renderMapUI(); }
+function endNodeDrag() { var was = DRAG; DRAG = null; if (was && was.sk) { skEndDrag(); return; } if (was && was.fast) settleDrop(); /* the picture's outer box, pick grid and link hover index were left as they were while moving: work them out again once */ else if (steerOn()) scheduleScene(false, true);   /* steered links of the moved items were plain while moving: steer them again */
+  saveView(); renderMapUI(); }
 function setPins(map) { var key = pinKey(); S.V.pins[key] = Object.assign(S.V.pins[key] || {}, map); saveView(); makeScene(false); }
 function clearPins(ids) {
   var key = pinKey(), pins = S.V.pins[key]; if (!pins) return;

@@ -188,6 +188,7 @@ sh tools/hooks/install.sh            # once per clone: house-rule commit hooks
 - `src/render.js`: the three drawing backends
 - `src/probe.js`: the startup test and the one-button device check
 - `src/engine-client.js`: runs the engine in a background helper, with a fallback
+- `src/steer.js`, `src/app/34-steer.js`: steered links (Network view, Look tab, Link paths)
 - `src/columns.js`, `src/sim.js`, `src/check.js`: column types, calculated columns and states, the walker simulation, the data checks
 - `src/gif.js`: the animated GIF writer (palette, frame differencing, LZW)
 - `tools/build-engine-module.mjs`, `tools/check-engine-module.mjs`: cut the engine into the standalone JS-modules file `netflow-engine.js` and prove it lays out exactly the same
