@@ -4,6 +4,17 @@ Copyright (c) 2026 LFC Foundry. MIT License.
 
 What changed in each build, newest first, for developers, in three depths: Quick (what changed and whether saved files, saved layouts or settings are affected), Details (where it lives, numbers with the browser named) and Deep (design reasons, tests, what was tried). People who use the app read CHANGELOG.md. Builds are stamped `year.month.day.HHMM` (US Eastern). Builds before 2026.10.26 are backfilled from the build log; their Details give the browsers each build was tested in, and docs/BENCHMARKS.md holds the measurements.
 
+## 2027.01.02.0116 · Widest links on top on many-color Network maps
+
+### Quick
+Flat Network maps with more than one link color draw their links narrowest first, so the widest end up on top. Saved files, layouts and settings are unaffected; there is no new setting.
+
+### Details
+`src/scene-alias.js`, `nfmBigLast()`: after the scene (and any steering) is made, `S.curves` is sorted by width, equal widths in the data's order. The module's own scene is kept for one link color, for equal widths, and from 2,000 links up, where the links sit in packed lists that reading `S.curves` would open. `src/app/34-steer.js` and the simulation dots (`src/app/61-sim.js`, at most 1,600 links) read the links in the data's order, so steered links keep their bends and the widest links keep their dots. The vendored scene module and `L.edges` are untouched. New `test/big-last.test.js` (13 checks).
+
+### Deep
+Links are see-through, so on a one-color map the order does not show; such maps are skipped rather than reordered for nothing. Solid links with a gap around them were drawn as a trial and left out: on straight links the wider direction of a pair hid the other one. Importance-ordered drawing raised finding the top trajectory from 0.11 to 0.42 in Alsheri and others, Web3D 2026 (19 people, particle tracks in 3D); that result is not claimed for these maps.
+
 ## 2027.01.02.0032 · Link paths: steered links in the Network view
 
 ### Quick

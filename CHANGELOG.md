@@ -8,6 +8,7 @@ Tested one browser at a time in Firefox 158.0, ungoogled-chromium 156.0.8078.79 
 
 ## January 2
 
+- On flat Network maps whose links have several colors, the widest links are now drawn on top. Maps with one link color look the same as before, and maps of 2,000 links or more keep the data's order (2027.01.02.0116).
 - New choice for the Network view, on the Look tab: Link paths. "Steered" gives each link its own gentle bend, so the two directions between a pair come apart and links go around items they don't belong to. Five settings change how far links bend, how much room they keep and how hard they avoid crossings. It works on flat maps with up to 300 links, and it is off until you choose it (2027.01.02.0032).
 - The Curved links slider is now under Link paths, as "One bend for all" (2027.01.02.0032).
 
